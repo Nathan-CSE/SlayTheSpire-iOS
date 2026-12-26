@@ -707,7 +707,8 @@ void sts1_set_clipboard_text(const char *text) {
 }
 
 - (BOOL)prefersStatusBarHidden { return YES; }
-- (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
+// Must stay NO: auto-hiding the home indicator can cancel the deferred (double-swipe) home gesture below.
+- (BOOL)prefersHomeIndicatorAutoHidden { return NO; }
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeAll; }
 
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
