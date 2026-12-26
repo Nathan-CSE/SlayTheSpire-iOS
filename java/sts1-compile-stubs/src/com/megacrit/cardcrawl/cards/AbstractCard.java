@@ -30,6 +30,8 @@ public class AbstractCard {
     public void stopGlowing() {}
     public boolean hasEnoughEnergy() { return true; }
     public boolean canUse(com.megacrit.cardcrawl.characters.AbstractPlayer p, com.megacrit.cardcrawl.monsters.AbstractMonster m) { return true; }
+    public boolean upgraded;
+    public boolean canUpgrade() { return !upgraded; }
     public void applyPowers() {}
     public void calculateCardDamage(com.megacrit.cardcrawl.monsters.AbstractMonster m) {}
     public AbstractCard makeStatEquivalentCopy() { return this; }

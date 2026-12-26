@@ -8,6 +8,7 @@ import com.megacrit.cardcrawl.helpers.Hitbox;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
 import com.megacrit.cardcrawl.relics.AbstractRelic;
 import com.megacrit.cardcrawl.screens.CardRewardScreen;
+import com.megacrit.cardcrawl.screens.SingleCardViewPopup;
 import com.megacrit.cardcrawl.shop.ShopScreen;
 import com.megacrit.cardcrawl.shop.StoreRelic;
 
@@ -87,6 +88,30 @@ public final class InspectPatches {
 
         public static void Postfix() {
             if (tapped != null && isSecondTap(tapped)) CardCrawlGame.relicPopup.open(tapped);
+        }
+    }
+
+    /**
+     * Makes the inspect view work by touch. The game decides whether a press is outside the card using last frame's
+     * checkbox state. A mouse hovers first, but a finger doesn't, so tapping "View Upgrade" closed the view.
+     * Tapping the card itself now also switches the upgrade preview on and off.
+     */
+    @SpirePatch2(clz = SingleCardViewPopup.class, method = "update", optional = true)
+    public static class CardPopupPatch {
+        public static void Prefix(Hitbox ___upgradeHb, Hitbox ___betaArtHb) {
+            if (!Settings.isTouchScreen || Settings.isControllerMode) return;
+            if (___upgradeHb != null) ___upgradeHb.update(___upgradeHb.x, ___upgradeHb.y);
+            if (___betaArtHb != null) ___betaArtHb.update(___betaArtHb.x, ___betaArtHb.y);
+        }
+
+        public static void Postfix(SingleCardViewPopup __instance, AbstractCard ___card, Hitbox ___cardHb) {
+            if (!Settings.isTouchScreen || Settings.isControllerMode || !__instance.isOpen || ___cardHb == null) return;
+            if (InputHelper.justClickedLeft && ___cardHb.hovered) ___cardHb.clickStarted = true;
+            if (!___cardHb.clicked) return;
+            ___cardHb.clicked = false;
+            if (SingleCardViewPopup.enableUpgradeToggle && ___card.canUpgrade()) {
+                SingleCardViewPopup.isViewingUpgrade = !SingleCardViewPopup.isViewingUpgrade;
+            }
         }
     }
 }

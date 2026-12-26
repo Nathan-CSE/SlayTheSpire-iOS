@@ -490,7 +490,7 @@ public final class StS1TestSuite {
     private static void testInspect() {
         String failure = io.sts1ios.compat.InspectChecks.run();
         check(failure == null, "Inspect: " + failure);
-        pass("A second tap on a reward or shop item opens the inspect view");
+        pass("A second tap opens the inspect view; tapping the inspected card toggles its upgrade");
     }
 
     private static void testSaveRescueBackup() throws Exception {

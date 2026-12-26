@@ -492,7 +492,7 @@
 "Waiting for the Steam app to confirm…" = "等待 Steam App 确认…";
 "Warm" = "微温";
 "With “Tap to lift cards” on, tap a card to lift and preview it, then drag it up to play. No long press needed." = "开启「点按抬牌」后，轻点手牌即可抬高预览，直接向上拖拽可打出，无需长按划出卡框。";
-"In card rewards and the shop, tap a card twice to inspect it and preview its upgrade." = "在卡牌奖励和商店中，点按同一张牌两次即可查看详情并预览升级效果。";
+"In card rewards and the shop, tap a card twice to inspect it. While inspecting, tap the card to switch its upgrade preview on or off, and tap outside it to close." = "在卡牌奖励和商店中，点按同一张牌两次即可查看详情。查看时，点按卡牌可切换升级预览，点按卡牌以外的区域可关闭。";
 "Workshop" = "创意工坊";
 "Workshop comments" = "创意工坊评论";
 "Workshop comments (%@)" = "创意工坊评论（%@ 条）";

@@ -754,7 +754,7 @@ private struct StS1QuickSettingsView: View {
                 } header: {
                     Text(L("Touch and card play"))
                 } footer: {
-                    Text(L("With “Tap to lift cards” on, tap a card to lift and preview it, then drag it up to play. No long press needed.") + "\n\n" + L("In card rewards and the shop, tap a card twice to inspect it and preview its upgrade."))
+                    Text(L("With “Tap to lift cards” on, tap a card to lift and preview it, then drag it up to play. No long press needed.") + "\n\n" + L("In card rewards and the shop, tap a card twice to inspect it. While inspecting, tap the card to switch its upgrade preview on or off, and tap outside it to close."))
                 }
 
                 Section(L("Performance and display")) {

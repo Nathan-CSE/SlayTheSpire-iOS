@@ -7,6 +7,7 @@ import com.megacrit.cardcrawl.helpers.Hitbox;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
 import com.megacrit.cardcrawl.relics.AbstractRelic;
 import com.megacrit.cardcrawl.screens.CardRewardScreen;
+import com.megacrit.cardcrawl.screens.SingleCardViewPopup;
 import com.megacrit.cardcrawl.shop.StoreRelic;
 
 /** Same package as InspectPatches to drive its patches directly. Returns the first failure, or null. */
@@ -29,6 +30,18 @@ public final class InspectChecks {
         InspectPatches.ShopRelicPatch.Postfix();
         hb.hovered = hb.clickStarted = InputHelper.justReleasedClickLeft = false;
         return (CardCrawlGame.cardPopup.isOpen && !cardOpen) || CardCrawlGame.relicPopup.isOpen;
+    }
+
+    /** A tap on the card in the inspect view: a press, then a lift. Returns whether the upgrade is showing. */
+    private static boolean tapInspected(SingleCardViewPopup popup, AbstractCard card, Hitbox hb) {
+        InputHelper.justClickedLeft = hb.hovered = true;
+        InspectPatches.CardPopupPatch.Postfix(popup, card, hb);
+        InputHelper.justClickedLeft = false;
+        hb.clicked = hb.clickStarted; // what Hitbox.update does on release
+        hb.clickStarted = false;
+        InspectPatches.CardPopupPatch.Postfix(popup, card, hb);
+        hb.clicked = hb.hovered = false;
+        return SingleCardViewPopup.isViewingUpgrade;
     }
 
     public static String run() {
@@ -55,10 +68,22 @@ public final class InspectChecks {
             tap(screen, relic, a.hb);
             Settings.isTouchScreen = false;
             if (tap(screen, relic, a.hb)) return "mouse mode should be left to the game";
+
+            Settings.isTouchScreen = true;
+            SingleCardViewPopup popup = new SingleCardViewPopup();
+            popup.isOpen = true;
+            Hitbox cardHb = new Hitbox();
+            if (!tapInspected(popup, a, cardHb)) return "tapping the inspected card should show its upgrade";
+            if (tapInspected(popup, a, cardHb)) return "tapping it again should show the normal card";
+            a.upgraded = true;
+            if (tapInspected(popup, a, cardHb)) return "a card that can't be upgraded shouldn't toggle";
+            Settings.isTouchScreen = false;
+            if (tapInspected(popup, b, cardHb)) return "mouse mode shouldn't toggle on a card click";
             return null;
         } finally {
             Settings.isTouchScreen = touch;
             Settings.isControllerMode = controller;
+            SingleCardViewPopup.isViewingUpgrade = false;
             CardCrawlGame.cardPopup.isOpen = CardCrawlGame.relicPopup.isOpen = false;
         }
     }
