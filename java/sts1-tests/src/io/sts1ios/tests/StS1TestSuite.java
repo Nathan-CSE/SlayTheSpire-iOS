@@ -8,12 +8,14 @@ import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.core.DisplayConfig;
 import com.megacrit.cardcrawl.core.Settings;
+import com.megacrit.cardcrawl.helpers.Prefs;
 import com.megacrit.cardcrawl.screens.DisplayOption;
 import io.sts1ios.autocompact.ModCompatRewriter;
 import io.sts1ios.autocompact.ModControlStore;
 import io.sts1ios.autocompact.ModCrashSentinel;
 import io.sts1ios.boot.StS1SystemClassLoader;
 import io.sts1ios.compat.DisplayFullscreenPatches;
+import io.sts1ios.compat.GameDefaultsPatches;
 import io.sts1ios.compat.SceneBackgroundPatches;
 import io.sts1ios.compat.SaveRescueAndMemoryPatches;
 import io.sts1ios.compat.StS1CompatMod;
@@ -64,6 +66,7 @@ public final class StS1TestSuite {
         testGdxSdlGL20DirectBufferMarshaling();
         testGdxFilePathNormalization();
         testTouchAndDisplayCompat();
+        testGameDefaults();
         testSaveRescueBackup();
         testCrashSentinelCycle();
         testAutoCompatRewriterAndCache();
@@ -245,6 +248,41 @@ public final class StS1TestSuite {
             deleteRecursive(tmpRoot);
         }
         pass("GdxSdlFiles backslash & case-insensitive path resolution");
+    }
+
+    private static void testGameDefaults() throws Exception {
+        File dir = Files.createTempDirectory("sts1-defaults").toFile();
+        try {
+            File markers = new File(dir, "markers");
+            Prefs prefs = new Prefs();
+            prefs.filepath = "preferences" + File.separator + "STSGameplaySettings";
+            prefs.data.put("Bigger Text", "false");
+            prefs.data.put("Upload Data", "false");
+            check(GameDefaultsPatches.applyOnce(prefs, markers), "First launch should apply the default game settings");
+            check("true".equals(prefs.data.get("Bigger Text")) && Settings.BIG_TEXT_MODE
+                            && "true".equals(prefs.data.get("Fast Mode")) && Settings.FAST_MODE
+                            && "false".equals(prefs.data.get("Screen Shake")) && !Settings.SCREEN_SHAKE,
+                    "Defaults must reach both the saved preferences and the live settings");
+            check("false".equals(prefs.data.get("Upload Data")), "Unrelated settings must be left alone");
+
+            prefs.data.put("Bigger Text", "false");
+            check(!GameDefaultsPatches.applyOnce(prefs, markers) && "false".equals(prefs.data.get("Bigger Text")),
+                    "A later choice by the player must not be overwritten");
+
+            Prefs slot = new Prefs();
+            slot.filepath = "preferences" + File.separator + "1_STSGameplaySettings";
+            check(GameDefaultsPatches.applyOnce(slot, markers), "Each save slot has its own settings and gets the defaults once");
+
+            File blocked = new File(dir, "blocked");
+            Files.write(blocked.toPath(), new byte[0]);
+            Prefs other = new Prefs();
+            other.filepath = prefs.filepath;
+            check(!GameDefaultsPatches.applyOnce(other, blocked) && other.data.isEmpty(),
+                    "If it can't be recorded, defaults must not be applied (they would come back every launch)");
+        } finally {
+            deleteRecursive(dir);
+        }
+        pass("GameDefaultsPatches one-time game settings");
     }
 
     private static void testTouchAndDisplayCompat() {
