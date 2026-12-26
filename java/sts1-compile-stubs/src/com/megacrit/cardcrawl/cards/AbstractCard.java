@@ -1,6 +1,7 @@
 package com.megacrit.cardcrawl.cards;
 
 import com.megacrit.cardcrawl.helpers.Hitbox;
+import com.megacrit.cardcrawl.helpers.input.InputHelper;
 import java.util.ArrayList;
 
 public class AbstractCard {
@@ -19,6 +20,10 @@ public class AbstractCard {
     public float targetDrawScale = 0.75f;
     public boolean isLocked;
     public boolean fadingOut;
+    public boolean isHoveredInHand(float scale) {
+        return Math.abs(InputHelper.mX - current_x) < 150f * scale
+                && Math.abs(InputHelper.mY - current_y) < IMG_HEIGHT * scale / 2f;
+    }
     public void hover() {}
     public void unhover() {}
     public void untip() {}

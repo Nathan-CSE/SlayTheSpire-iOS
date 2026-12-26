@@ -6,6 +6,7 @@ import com.evacipated.cardcrawl.modthespire.MTSClassPool;
 import com.evacipated.cardcrawl.modthespire.ReflectionHelper;
 import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
+import com.megacrit.cardcrawl.helpers.input.InputHelper;
 import com.megacrit.cardcrawl.core.DisplayConfig;
 import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.helpers.Prefs;
@@ -66,6 +67,7 @@ public final class StS1TestSuite {
         testGdxSdlGL20DirectBufferMarshaling();
         testGdxFilePathNormalization();
         testTouchAndDisplayCompat();
+        testTapToLift();
         testGameDefaults();
         testSaveRescueBackup();
         testCrashSentinelCycle();
@@ -292,9 +294,8 @@ public final class StS1TestSuite {
         StS1CompatMod.initialize();
         check(Settings.isTouchScreen, "Settings.isTouchScreen must mirror sts1.touch.tap_to_lift=true");
 
-        float baseLift = TouchCardPlayPatches.computeLiftedTargetY(260f, 35, 1.0f);
-        float highLift = TouchCardPlayPatches.computeLiftedTargetY(260f, 80, 1.0f);
-        check(highLift > baseLift, "80% lift height (" + highLift + ") must exceed 35% lift height (" + baseLift + ")");
+        check(TouchCardPlayPatches.liftedCardY(0, 1.0f) == 210f && TouchCardPlayPatches.liftedCardY(100, 2.0f) == 780f,
+                "Lift height must run from the game's own height up to 180 units above it, scaled");
         check(TouchCardPlayPatches.RetapAction.fromProperty() == TouchCardPlayPatches.RetapAction.PLAY,
                 "RetapAction PLAY should parse");
 
@@ -332,6 +333,140 @@ public final class StS1TestSuite {
         // Restore defaults
         System.clearProperty("sts1.touch.card_retap_action");
         pass("TouchCardPlayPatches & DisplayFullscreenPatches");
+    }
+
+    /** One frame of the game's touch handling, following updateInput/clickAndDragCards in desktop-1.0.jar. */
+    private static void touchFrame(AbstractPlayer p, boolean press, boolean down, boolean release, int x, int y) {
+        InputHelper.justClickedLeft = press || InputHelper.touchDown;
+        InputHelper.touchDown = false;
+        InputHelper.isMouseDown = down;
+        InputHelper.justReleasedClickLeft = release;
+        if (press || down || release) {
+            InputHelper.mX = x;
+            InputHelper.mY = y;
+        }
+        p.isHoveringDropZone = InputHelper.mY > 350;
+        if (p.hoveredCard == null) {
+            p.hoveredCard = p.hand.getHoveredCard();
+            if (p.hoveredCard != null) p.hoveredCard.current_y = p.hoveredCard.target_y = 210f;
+        }
+        boolean handled = TouchCardPlayPatches.beforeClickAndDrag(p);
+        AbstractCard c = p.hoveredCard;
+        if (!handled && c != null) {
+            if (InputHelper.justClickedLeft && !p.isDraggingCard) {
+                p.isDraggingCard = true;
+                c.current_y = c.target_y = 210f;
+                handled = true;
+            } else if (p.isDraggingCard && InputHelper.isMouseDown) {
+                c.target_x = InputHelper.mX;
+                c.target_y = InputHelper.mY + 270f;
+                handled = true;
+            } else if (InputHelper.justReleasedClickLeft && p.isHoveringDropZone) {
+                gamePlayed = c;
+                p.hoveredCard = null;
+                p.isDraggingCard = false;
+                handled = true;
+            }
+        }
+        TouchCardPlayPatches.afterClickAndDrag(p);
+        if (!handled && p.hoveredCard != null && !p.hoveredCard.isHoveredInHand(1f)) p.releaseCard();
+        for (AbstractCard h : p.hand.group) {
+            if (h != p.hoveredCard) h.target_y = 60f;
+            h.current_x += (h.target_x - h.current_x) * 0.2f;
+            h.current_y += (h.target_y - h.current_y) * 0.2f;
+        }
+    }
+
+    private static AbstractCard gamePlayed;
+
+    private static void tap(AbstractPlayer p, int x, int y) {
+        touchFrame(p, true, true, false, x, y);
+        for (int i = 0; i < 6; i++) touchFrame(p, false, true, false, x, y);
+        touchFrame(p, false, false, true, x, y);
+        for (int i = 0; i < 60; i++) touchFrame(p, false, false, false, 0, 0);
+    }
+
+    private static AbstractPlayer playerWithHand() {
+        InputHelper.moveCursorToNeutralPosition();
+        AbstractPlayer p = new AbstractPlayer();
+        for (int i = 0; i < 2; i++) {
+            AbstractCard c = new AbstractCard();
+            c.current_x = c.target_x = 600f + 400f * i;
+            c.current_y = c.target_y = 60f;
+            p.hand.group.add(c);
+        }
+        TouchCardPlayPatches.TapToLiftPatch.Prefix(p); // clears the previous player's state
+        return p;
+    }
+
+    private static void testTapToLift() {
+        float oldScale = Settings.scale;
+        Settings.scale = 1.0f;
+        System.setProperty("sts1.touch.tap_to_lift", "true");
+        System.setProperty("sts1.touch.card_retap_action", "release");
+        try {
+            for (int pct : new int[]{0, 25, 50, 75, 100}) {
+                System.setProperty("sts1.touch.card_lift_pct", String.valueOf(pct));
+                AbstractPlayer p = playerWithHand();
+                AbstractCard a = p.hand.group.get(0);
+                AbstractCard b = p.hand.group.get(1);
+                float want = 210f + 1.8f * pct;
+                tap(p, 600, 100);
+                check(p.hoveredCard == a && Math.abs(a.current_y - want) < 1f,
+                        "A tapped card must stay up at " + pct + "% (" + want + "), got " + a.current_y);
+                System.setProperty("sts1.touch.card_lift_pct", "10");
+                for (int i = 0; i < 60; i++) touchFrame(p, false, false, false, 0, 0);
+                check(Math.abs(a.current_y - 228f) < 1f, "A height change must move a card that is already up");
+                System.setProperty("sts1.touch.card_lift_pct", String.valueOf(pct));
+                tap(p, 1000, 100);
+                check(p.hoveredCard == b && Math.abs(b.current_y - want) < 1f, "Tapping another card must switch to it");
+                tap(p, 1000, (int) want + 150);
+                check(p.hoveredCard == null && b.current_y < 70f, "Tapping the lifted card must put it down");
+                tap(p, 600, 100);
+                tap(p, 1500, 700);
+                check(p.hoveredCard == null && gamePlayed == null, "Tapping elsewhere must put the card down, not play it");
+            }
+            // Drags still belong to the game.
+            AbstractPlayer p = playerWithHand();
+            AbstractCard a = p.hand.group.get(0);
+            tap(p, 600, 100);
+            touchFrame(p, true, true, false, 600, 200);
+            for (int y = 220; y <= 600; y += 20) touchFrame(p, false, true, false, 600, y);
+            check(a.target_y == 870f, "A dragged card must follow the finger");
+            touchFrame(p, false, false, true, 600, 600);
+            check(gamePlayed == a, "Dragging a lifted card up must play it");
+            p = playerWithHand();
+            touchFrame(p, true, true, false, 600, 100);
+            for (int y = 100; y <= 300; y += 20) touchFrame(p, false, true, false, 600, y);
+            touchFrame(p, false, false, true, 600, 300);
+            check(p.hoveredCard == null, "A drag let go below the play zone must return the card to the hand");
+
+            System.setProperty("sts1.touch.card_retap_action", "none");
+            p = playerWithHand();
+            tap(p, 600, 100);
+            tap(p, 600, 200);
+            check(p.hoveredCard == p.hand.group.get(0), "Tapping a lifted card with 'Nothing' must leave it up");
+
+            System.setProperty("sts1.touch.card_retap_action", "play");
+            p = playerWithHand();
+            p.hand.group.get(0).target = AbstractCard.CardTarget.ENEMY;
+            tap(p, 600, 100);
+            touchFrame(p, true, true, false, 600, 200);
+            touchFrame(p, false, false, true, 600, 200);
+            check(p.inSingleTargetMode && p.hoveredCard == p.hand.group.get(0),
+                    "Tapping a lifted attack with 'Play it' must start aiming");
+            p = playerWithHand();
+            tap(p, 600, 100);
+            touchFrame(p, true, true, false, 600, 200);
+            touchFrame(p, false, false, true, 600, 200);
+            check(p.hoveredCard == null && !p.isDraggingCard, "Tapping a lifted skill with 'Play it' must play it");
+        } finally {
+            Settings.scale = oldScale;
+            gamePlayed = null;
+            InputHelper.touchDown = false;
+            System.clearProperty("sts1.touch.card_retap_action");
+        }
+        pass("Tap to lift: height, switching, putting down, dragging and tap actions");
     }
 
     private static void testSaveRescueBackup() throws Exception {
