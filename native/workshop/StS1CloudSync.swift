@@ -426,7 +426,7 @@ private enum SteamCloudCrypto {
     /// [16-byte IV encrypted with AES-256-ECB (no padding)] + [plaintext encrypted with AES-256-CBC (PKCS7 padding)].
     nonisolated static func encryptSymmetric(plaintext: Data, key: Data) throws -> Data {
         guard key.count == 32 else {
-            throw StS1Workshop.Failure("Steam 云存档加密密钥长度异常（\(key.count) 字节）。")
+            throw StS1Workshop.Failure(L("The Steam Cloud encryption key has an unexpected length (%@ bytes).", key.count))
         }
 
         var iv = Data(count: 16)
@@ -434,7 +434,7 @@ private enum SteamCloudCrypto {
             SecRandomCopyBytes(kSecRandomDefault, 16, buf.baseAddress!)
         }
         guard rndStatus == errSecSuccess else {
-            throw StS1Workshop.Failure("无法生成安全随机 IV（状态码 \(rndStatus)）。")
+            throw StS1Workshop.Failure(L("Couldn't generate a secure random IV (status %@).", rndStatus))
         }
 
         var encryptedIV = Data(count: 16)
@@ -456,7 +456,7 @@ private enum SteamCloudCrypto {
             }
         }
         guard ivStatus == kCCSuccess, ivOutLen == 16 else {
-            throw StS1Workshop.Failure("云存档 IV 加密失败（状态码 \(ivStatus)）。")
+            throw StS1Workshop.Failure(L("Encrypting the cloud save IV failed (status %@).", ivStatus))
         }
 
         let bodyCap = plaintext.count + kCCBlockSizeAES128
@@ -494,7 +494,7 @@ private enum SteamCloudCrypto {
             }
         }
         guard bodyStatus == kCCSuccess else {
-            throw StS1Workshop.Failure("云存档内容加密失败（状态码 \(bodyStatus)）。")
+            throw StS1Workshop.Failure(L("Encrypting the cloud save failed (status %@).", bodyStatus))
         }
         encryptedBody.count = bodyOutLen
 
@@ -514,7 +514,7 @@ private enum SteamCloudCrypto {
         let payload: Data
         if encrypted {
             guard let key = encryptionKey, key.count == 32 else {
-                throw StS1Workshop.Failure("云端文件已加密，但未获取到有效的 Steam 客户端加密密钥。")
+                throw StS1Workshop.Failure(L("The cloud file is encrypted, but no valid Steam client encryption key was received."))
             }
             payload = try ContentDecryptor.decryptChunk(encryptedData: wireData, depotKey: key)
         } else {
@@ -523,7 +523,7 @@ private enum SteamCloudCrypto {
 
         let rawSize = Int(expectedRawSize)
         guard rawSize <= maxSaveFileBytes else {
-            throw StS1Workshop.Failure("云存档文件体积异常（\(rawSize) 字节），已拒绝写入。")
+            throw StS1Workshop.Failure(L("The cloud save has an unexpected size (%@ bytes), so it wasn't written.", rawSize))
         }
 
         func matches(_ candidate: Data) -> Bool {
@@ -582,7 +582,7 @@ private enum SteamCloudCrypto {
         }
 
         let tag = ContentDecryptor.formatTag(payload)
-        throw StS1Workshop.Failure("云存档解码或 SHA-1 校验失败（传输 \(payload.count)B，期望 \(rawSize)B，头标识 \(tag)）。为保护本地存档已中止写入。")
+        throw StS1Workshop.Failure(L("Decoding or the SHA-1 check of the cloud save failed (received %@ B, expected %@ B, header %@). Writing was stopped to protect your local saves.", payload.count, rawSize, tag))
     }
 
     private nonisolated static func zlibInflate(_ data: Data, windowBits: Int32, expectedSize: Int) -> Data? {
@@ -639,9 +639,9 @@ enum CloudSyncScope: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .all: return "全部存档与配置"
-        case .preferences: return "偏好/解锁 (preferences)"
-        case .saves: return "进行中对局 (saves/runs)"
+        case .all: return L("All saves and settings")
+        case .preferences: return L("Preferences and unlocks (preferences)")
+        case .saves: return L("Runs in progress (saves/runs)")
         }
     }
 }
@@ -656,12 +656,12 @@ enum CloudFileDiffStatus: String, Sendable {
 
     var label: String {
         switch self {
-        case .synced: return "已同步"
-        case .cloudNewer: return "云端较新"
-        case .localNewer: return "本地较新"
-        case .cloudOnly: return "仅云端"
-        case .localOnly: return "仅本地"
-        case .conflict: return "时间相近"
+        case .synced: return L("Synced")
+        case .cloudNewer: return L("Cloud is newer")
+        case .localNewer: return L("Local is newer")
+        case .cloudOnly: return L("Cloud only")
+        case .localOnly: return L("Local only")
+        case .conflict: return L("Close timestamps")
         }
     }
 
@@ -867,25 +867,25 @@ private enum StS1SaveFileHelper {
         let lowFile = file.lowercased()
 
         if dir == "runs" {
-            return (false, true, nil, "历史战绩 \(file)")
+            return (false, true, nil, L("Run history %@", file))
         }
         if dir == "saves" || dir == "betasaves" {
             let role = file.replacingOccurrences(of: ".autosave", with: "")
-            return (false, false, nil, "进行中对局（\(role)）")
+            return (false, false, nil, L("Run in progress (%@)", role))
         }
         switch lowFile {
-        case "stsplayer": return (false, false, nil, "玩家档案配置 (STSPlayer)")
-        case "stsgameplayoptions": return (false, false, nil, "游戏机制偏好 (GameplayOptions)")
-        case "stssaveslots": return (false, false, nil, "存档槽位列表 (SaveSlots)")
-        case "stsachievements": return (false, false, nil, "Steam 成就记录")
-        case "ststips": return (false, false, nil, "新手教程与提示")
-        case "stsdaily": return (false, false, nil, "每日挑战数据")
-        case "stsbeta": return (false, false, nil, "测试状态标识")
+        case "stsplayer": return (false, false, nil, L("Player profile (STSPlayer)"))
+        case "stsgameplayoptions": return (false, false, nil, L("Gameplay options (GameplayOptions)"))
+        case "stssaveslots": return (false, false, nil, L("Save slot list (SaveSlots)"))
+        case "stsachievements": return (false, false, nil, L("Steam achievements"))
+        case "ststips": return (false, false, nil, L("Tutorials and tips"))
+        case "stsdaily": return (false, false, nil, L("Daily challenge data"))
+        case "stsbeta": return (false, false, nil, L("Beta flag"))
         default:
             if lowFile.hasPrefix("stsdata") {
-                return (false, false, nil, "角色生涯解锁与统计 (\(file))")
+                return (false, false, nil, L("Character unlocks and stats (%@)", file))
             }
-            return (false, false, nil, "偏好配置 \(file)")
+            return (false, false, nil, L("Preferences %@", file))
         }
     }
 
@@ -934,7 +934,7 @@ private enum StS1SaveFileHelper {
 
     nonisolated static func localURL(for relativePath: String) throws -> URL {
         guard let safeRel = validateSyncableRelativePath(relativePath, allowExtraCloudSaves: true) else {
-            throw StS1Workshop.Failure("无效的本地存档路径：\(relativePath)")
+            throw StS1Workshop.Failure(L("Invalid local save path: %@", relativePath))
         }
         let root = saveRootDir.standardizedFileURL
         var target = root
@@ -943,7 +943,7 @@ private enum StS1SaveFileHelper {
         }
         let resolved = target.standardizedFileURL
         guard resolved.path.hasPrefix(root.path + "/") else {
-            throw StS1Workshop.Failure("存档路径超出安全目录范围：\(relativePath)")
+            throw StS1Workshop.Failure(L("Save path is outside the allowed folder: %@", relativePath))
         }
         return resolved
     }
@@ -1046,7 +1046,7 @@ private enum StS1SaveFileHelper {
         let fm = FileManager.default
         let snapshotDir = backupsRootDir.appendingPathComponent(snapshot.folderName, isDirectory: true)
         guard fm.fileExists(atPath: snapshotDir.path) else {
-            throw StS1Workshop.Failure("找不到备份目录：\(snapshot.folderName)")
+            throw StS1Workshop.Failure(L("Backup folder not found: %@", snapshot.folderName))
         }
 
         // Remove only current syncable save files so settings.save and mod_data/ stay completely untouched.
@@ -1064,7 +1064,7 @@ private enum StS1SaveFileHelper {
             includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
             options: [.skipsHiddenFiles]
         ) else {
-            throw StS1Workshop.Failure("无法读取备份文件列表。")
+            throw StS1Workshop.Failure(L("Couldn't read the backup file list."))
         }
 
         var restored = 0
@@ -1214,7 +1214,7 @@ final class StS1CloudSyncModel: ObservableObject {
             let (eresult, body) = try await steam.workshopCall(.cloudGetAppFileChangelist, timeout: 25) { _ in
                 req.serialize()
             }
-            try Self.check(eresult, context: "获取云存档列表")
+            try Self.check(eresult, context: L("Fetching the cloud save list"))
             let changelist = try CCloud_GetAppFileChangelist_Response.deserialize(from: body)
 
             // 3. Fetch quota usage (best-effort; do not fail refresh if unavailable)
@@ -1242,7 +1242,7 @@ final class StS1CloudSyncModel: ObservableObject {
             if entries.isEmpty && !localMap.isEmpty {
                 rebuildEntries(changelist: CCloud_GetAppFileChangelist_Response(), localMap: localMap)
             }
-            report(error, context: "刷新云存档状态")
+            report(error, context: L("Refreshing cloud save status"))
         }
     }
 
@@ -1392,9 +1392,9 @@ final class StS1CloudSyncModel: ObservableObject {
 
             if toDownload.isEmpty && toUpload.isEmpty {
                 if conflicts.isEmpty {
-                    self.lastSyncMessage = "「\(scope.title)」已完全同步，无需传输。"
+                    self.lastSyncMessage = L("“%@” is fully in sync; nothing to transfer.", scope.title)
                 } else {
-                    self.lastSyncMessage = "发现 \(conflicts.count) 个修改时间相近的差异文件，请手动选择「从云端拉取」或「上传本地」。"
+                    self.lastSyncMessage = L("Found %@ differing files with close modified times. Choose “Pull from cloud” or “Upload to cloud” yourself.", conflicts.count)
                 }
                 return
             }
@@ -1418,11 +1418,11 @@ final class StS1CloudSyncModel: ObservableObject {
 
             try? await self.refreshForOperation(strict: false)
             var parts: [String] = []
-            if downloaded > 0 { parts.append("已下载 \(downloaded) 个") }
-            if uploaded > 0 { parts.append("已上传 \(uploaded) 个") }
-            if backedUp { parts.append("已自动备份覆盖前本地存档") }
-            if !conflicts.isEmpty { parts.append("跳过 \(conflicts.count) 个时间相近冲突文件") }
-            self.lastSyncMessage = "智能同步完成：" + parts.joined(separator: "，") + "。"
+            if downloaded > 0 { parts.append(L("downloaded %@", downloaded)) }
+            if uploaded > 0 { parts.append(L("uploaded %@", uploaded)) }
+            if backedUp { parts.append(L("backed up local saves before overwriting")) }
+            if !conflicts.isEmpty { parts.append(L("skipped %@ files with close timestamps", conflicts.count)) }
+            self.lastSyncMessage = L("Smart sync finished: %@.", parts.joined(separator: L(", ")))
             SteamLog.event("[sts1-cloud] smart sync done scope=\(scope.rawValue) down=\(downloaded) up=\(uploaded) conflicts=\(conflicts.count)")
         }
     }
@@ -1444,7 +1444,7 @@ final class StS1CloudSyncModel: ObservableObject {
             }
 
             if toDownload.isEmpty && staleCurrentRuns.isEmpty {
-                self.lastSyncMessage = "「\(scope.title)」本地与云端一致，无需拉取。"
+                self.lastSyncMessage = L("“%@” already matches the cloud; nothing to pull.", scope.title)
                 return
             }
 
@@ -1464,10 +1464,10 @@ final class StS1CloudSyncModel: ObservableObject {
             }
 
             try? await self.refreshForOperation(strict: false)
-            var parts: [String] = ["已从 Steam 云端拉取 \(downloaded) 个文件"]
-            if clearedStaleRuns > 0 { parts.append("清理 \(clearedStaleRuns) 个云端已结束的对局存档") }
-            if backedUp { parts.append("原本地存档已自动备份") }
-            self.lastSyncMessage = parts.joined(separator: "，") + "。请重启游戏加载最新进度。"
+            var parts: [String] = [L("Pulled %@ files from Steam Cloud", downloaded)]
+            if clearedStaleRuns > 0 { parts.append(L("cleared %@ runs that already ended in the cloud", clearedStaleRuns)) }
+            if backedUp { parts.append(L("previous local saves were backed up")) }
+            self.lastSyncMessage = parts.joined(separator: L(", ")) + L(". Restart the game to load the latest progress.")
             SteamLog.event("[sts1-cloud] pull done scope=\(scope.rawValue) down=\(downloaded) clearedRuns=\(clearedStaleRuns)")
         }
     }
@@ -1482,16 +1482,16 @@ final class StS1CloudSyncModel: ObservableObject {
             let skipped = scoped.filter { $0.local != nil && $0.status == .synced }.count
 
             if toUpload.isEmpty {
-                self.lastSyncMessage = "「\(scope.title)」所有本地存档均已与云端一致（\(skipped) 个无需上传）。"
+                self.lastSyncMessage = L("All local saves in “%@” already match the cloud (%@ need no upload).", scope.title, skipped)
                 return
             }
 
             let uploaded = try await self.uploadEntries(toUpload, totalWork: toUpload.count, completedOffset: 0)
             try? await self.refreshForOperation(strict: false)
             if skipped > 0 {
-                self.lastSyncMessage = "已上传 \(uploaded) 个本地存档到 Steam 云端（跳过 \(skipped) 个完全一致文件）。"
+                self.lastSyncMessage = L("Uploaded %@ local saves to Steam Cloud (skipped %@ identical files).", uploaded, skipped)
             } else {
-                self.lastSyncMessage = "已上传 \(uploaded) 个本地存档到 Steam 云端。"
+                self.lastSyncMessage = L("Uploaded %@ local saves to Steam Cloud.", uploaded)
             }
             SteamLog.event("[sts1-cloud] push done scope=\(scope.rawValue) up=\(uploaded) skipped=\(skipped)")
         }
@@ -1501,7 +1501,7 @@ final class StS1CloudSyncModel: ObservableObject {
     func restoreBackup(_ snapshot: SaveBackupSnapshot) {
         startOperation { [weak self] in
             guard let self else { return }
-            self.progressLabel = "正在备份当前存档并恢复 \(snapshot.folderName)…"
+            self.progressLabel = L("Backing up current saves and restoring %@…", snapshot.folderName)
             self.progressFraction = 0.4
             let restoredCount: Int = try await Task.detached(priority: .userInitiated) {
                 _ = try? StS1SaveFileHelper.createBackupSnapshot()
@@ -1513,7 +1513,7 @@ final class StS1CloudSyncModel: ObservableObject {
             if self.steam.workshopReady {
                 try? await self.refreshForOperation(strict: false)
             }
-            self.lastSyncMessage = "已从本地备份恢复 \(restoredCount) 个存档文件，请完全退出并重启游戏生效。"
+            self.lastSyncMessage = L("Restored %@ save files from the local backup. Fully quit and restart the game for them to take effect.", restoredCount)
             SteamLog.event("[sts1-cloud] restored backup \(snapshot.folderName) count=\(restoredCount)")
         }
     }
@@ -1528,7 +1528,7 @@ final class StS1CloudSyncModel: ObservableObject {
             self.syncing = true
             self.error = nil
             self.progressFraction = 0
-            self.progressLabel = "正在准备同步…"
+            self.progressLabel = L("Preparing sync…")
             defer {
                 self.syncing = false
                 self.progressLabel = ""
@@ -1538,9 +1538,9 @@ final class StS1CloudSyncModel: ObservableObject {
             do {
                 try await body()
             } catch is CancellationError {
-                self.lastSyncMessage = "同步操作已取消。"
+                self.lastSyncMessage = L("Sync cancelled.")
             } catch {
-                self.report(error, context: "云存档同步")
+                self.report(error, context: L("Cloud save sync"))
             }
         }
     }
@@ -1548,11 +1548,11 @@ final class StS1CloudSyncModel: ObservableObject {
     private func refreshForOperation(strict: Bool) async throws {
         guard steam.workshopReady else {
             if strict {
-                throw StS1Workshop.Failure("请先登录并验证拥有《杀戮尖塔》正版许可的 Steam 账号。")
+                throw StS1Workshop.Failure(L("Sign in and verify a Steam account that owns Slay the Spire first."))
             }
             return
         }
-        progressLabel = "正在与 Steam 云端比对存档…"
+        progressLabel = L("Comparing saves with Steam Cloud…")
         let localTask = Task.detached(priority: .userInitiated) {
             (StS1SaveFileHelper.scanLocalSaves(), StS1SaveFileHelper.listBackups())
         }
@@ -1561,7 +1561,7 @@ final class StS1CloudSyncModel: ObservableObject {
             let (eresult, body) = try await steam.workshopCall(.cloudGetAppFileChangelist, timeout: 25) { _ in
                 req.serialize()
             }
-            try Self.check(eresult, context: "获取云存档列表")
+            try Self.check(eresult, context: L("Fetching the cloud save list"))
             let changelist = try CCloud_GetAppFileChangelist_Response.deserialize(from: body)
             let (localMap, snapshotList) = await localTask.value
             changeNumber = changelist.currentChangeNumber
@@ -1581,7 +1581,7 @@ final class StS1CloudSyncModel: ObservableObject {
     }
 
     private func createAutoBackupIfNeeded() async throws -> Bool {
-        progressLabel = "正在自动备份当前本地存档…"
+        progressLabel = L("Backing up current local saves…")
         let snap = try await Task.detached(priority: .userInitiated) {
             try StS1SaveFileHelper.createBackupSnapshot()
         }.value
@@ -1596,10 +1596,10 @@ final class StS1CloudSyncModel: ObservableObject {
         let (eresult, body) = try await steam.workshopCall(.cloudGetClientEncryptionKey, timeout: 20) { _ in
             Data()
         }
-        try Self.check(eresult, context: "获取 Steam 云端加密密钥")
+        try Self.check(eresult, context: L("Fetching the Steam Cloud encryption key"))
         let resp = try CCloud_GetClientEncryptionKey_Response.deserialize(from: body)
         guard resp.key.count == 32 else {
-            throw StS1Workshop.Failure("Steam 返回了异常的云存档加密密钥（\(resp.key.count) 字节）。")
+            throw StS1Workshop.Failure(L("Steam returned an invalid cloud save encryption key (%@ bytes).", resp.key.count))
         }
         cachedEncryptionKey = resp.key
         return resp.key
@@ -1610,7 +1610,7 @@ final class StS1CloudSyncModel: ObservableObject {
         for (idx, entry) in items.enumerated() {
             try Task.checkCancellation()
             guard let remote = entry.cloud else { continue }
-            progressLabel = "正在下载 (\(idx + 1)/\(items.count))：\(entry.displayTitle)"
+            progressLabel = L("Downloading (%@/%@): %@", idx + 1, items.count, entry.displayTitle)
             progressFraction = Double(completedOffset + idx) / Double(max(totalWork, 1))
 
             let req = CCloud_ClientFileDownload_Request(
@@ -1622,19 +1622,19 @@ final class StS1CloudSyncModel: ObservableObject {
             let (eresult, body) = try await steam.workshopCall(.cloudClientFileDownload, timeout: 25) { _ in
                 req.serialize()
             }
-            try Self.check(eresult, context: "请求下载 \(entry.relativePath)")
+            try Self.check(eresult, context: L("Requesting download of %@", entry.relativePath))
             let resp = try CCloud_ClientFileDownload_Response.deserialize(from: body)
             if resp.isExplicitDelete {
                 continue
             }
             guard !resp.urlHost.isEmpty else {
-                throw StS1Workshop.Failure("Steam 未返回 \(entry.relativePath) 的下载地址。")
+                throw StS1Workshop.Failure(L("Steam didn't return a download address for %@.", entry.relativePath))
             }
 
             let scheme = resp.useHTTPS ? "https" : "http"
             let path = resp.urlPath.hasPrefix("/") ? resp.urlPath : ("/" + resp.urlPath)
             guard let url = URL(string: "\(scheme)://\(resp.urlHost)\(path)") else {
-                throw StS1Workshop.Failure("无法解析 \(entry.relativePath) 的云端下载地址。")
+                throw StS1Workshop.Failure(L("Couldn't parse the cloud download address for %@.", entry.relativePath))
             }
 
             var httpReq = URLRequest(url: url)
@@ -1647,7 +1647,7 @@ final class StS1CloudSyncModel: ObservableObject {
             let (wireData, httpResp) = try await Self.transferSession.data(for: httpReq)
             let status = (httpResp as? HTTPURLResponse)?.statusCode ?? 0
             guard (200...299).contains(status) else {
-                throw StS1Workshop.Failure("下载 \(entry.relativePath) 失败（HTTP \(status)）。")
+                throw StS1Workshop.Failure(L("Downloading %@ failed (HTTP %@).", entry.relativePath, status))
             }
 
             let encKey: Data? = resp.encrypted ? try await fetchClientEncryptionKey() : nil
@@ -1682,7 +1682,7 @@ final class StS1CloudSyncModel: ObservableObject {
         guard !items.isEmpty else { return 0 }
 
         // Read all candidate local payloads first so we fail fast before opening a Steam batch.
-        progressLabel = "正在校验待上传本地存档…"
+        progressLabel = L("Checking local saves to upload…")
         struct PreparedUpload: Sendable {
             var entry: CloudFileEntry
             var rawData: Data
@@ -1727,18 +1727,18 @@ final class StS1CloudSyncModel: ObservableObject {
         let (batchRes, batchBody) = try await steam.workshopCall(.cloudBeginAppUploadBatch, timeout: 25) { _ in
             beginBatchReq.serialize()
         }
-        try Self.check(batchRes, context: "开启 Steam 云端上传批次")
+        try Self.check(batchRes, context: L("Starting a Steam Cloud upload batch"))
         let batchInfo = try CCloud_BeginAppUploadBatch_Response.deserialize(from: batchBody)
         let batchID = batchInfo.batchID
         guard batchID != 0 else {
-            throw StS1Workshop.Failure("Steam 未返回有效的上传批次 ID，请稍后重试。")
+            throw StS1Workshop.Failure(L("Steam didn't return a valid upload batch ID. Try again later."))
         }
 
         var uploadedCount = 0
         do {
             for (idx, item) in prepared.enumerated() {
                 try Task.checkCancellation()
-                progressLabel = "正在上传 (\(idx + 1)/\(prepared.count))：\(item.entry.displayTitle)"
+                progressLabel = L("Uploading (%@/%@): %@", idx + 1, prepared.count, item.entry.displayTitle)
                 progressFraction = Double(completedOffset + idx) / Double(max(totalWork, 1))
 
                 let beginFileReq = CCloud_ClientBeginFileUpload_Request(
@@ -1757,7 +1757,7 @@ final class StS1CloudSyncModel: ObservableObject {
                 let (beginFileRes, beginFileBody) = try await steam.workshopCall(.cloudClientBeginFileUpload, timeout: 25) { _ in
                     beginFileReq.serialize()
                 }
-                try Self.check(beginFileRes, context: "初始化上传 \(item.entry.relativePath)")
+                try Self.check(beginFileRes, context: L("Starting upload of %@", item.entry.relativePath))
                 let beginFileResp = try CCloud_ClientBeginFileUpload_Response.deserialize(from: beginFileBody)
 
                 let uploadPayload: Data
@@ -1797,10 +1797,10 @@ final class StS1CloudSyncModel: ObservableObject {
                 let (commitRes, commitBody) = try await steam.workshopCall(.cloudClientCommitFileUpload, timeout: 25) { _ in
                     commitReq.serialize()
                 }
-                try Self.check(commitRes, context: "提交文件 \(item.entry.relativePath)")
+                try Self.check(commitRes, context: L("Committing %@", item.entry.relativePath))
                 let commitResp = try CCloud_ClientCommitFileUpload_Response.deserialize(from: commitBody)
                 guard commitResp.fileCommitted else {
-                    throw StS1Workshop.Failure("Steam 未确认提交 \(item.entry.relativePath)，请稍后重试。")
+                    throw StS1Workshop.Failure(L("Steam didn't confirm committing %@. Try again later.", item.entry.relativePath))
                 }
 
                 uploadedCount += 1
@@ -1808,7 +1808,7 @@ final class StS1CloudSyncModel: ObservableObject {
             }
 
             // Step 4: CompleteAppUploadBatchBlocking (EResult.OK = 1)
-            progressLabel = "正在完成 Steam 云端批次提交…"
+            progressLabel = L("Finishing the Steam Cloud batch…")
             try await completeUploadBatch(batchID: batchID, eresult: 1)
             return uploadedCount
         } catch {
@@ -1820,12 +1820,12 @@ final class StS1CloudSyncModel: ObservableObject {
 
     private func uploadBlock(_ block: ClientCloudFileUploadBlockDetails, payload: Data, relativePath: String) async throws {
         guard !block.urlHost.isEmpty else {
-            throw StS1Workshop.Failure("Steam 未返回 \(relativePath) 的上传存储节点。")
+            throw StS1Workshop.Failure(L("Steam didn't return an upload host for %@.", relativePath))
         }
         let scheme = block.useHTTPS ? "https" : "http"
         let path = block.urlPath.hasPrefix("/") ? block.urlPath : ("/" + block.urlPath)
         guard let url = URL(string: "\(scheme)://\(block.urlHost)\(path)") else {
-            throw StS1Workshop.Failure("无法解析 \(relativePath) 的上传 URL。")
+            throw StS1Workshop.Failure(L("Couldn't parse the upload URL for %@.", relativePath))
         }
 
         let bodyData: Data
@@ -1835,7 +1835,7 @@ final class StS1CloudSyncModel: ObservableObject {
             let start = Int(block.blockOffset)
             let end = start + Int(block.blockLength)
             guard start >= 0 && end <= payload.count else {
-                throw StS1Workshop.Failure("上传分块区间越界（\(relativePath)：\(start)..<\(end) / \(payload.count)）。")
+                throw StS1Workshop.Failure(L("Upload chunk out of range (%@: %@..<%@ / %@).", relativePath, start, end, payload.count))
             }
             bodyData = payload.subdata(in: start..<end)
         } else {
@@ -1858,7 +1858,7 @@ final class StS1CloudSyncModel: ObservableObject {
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200...299).contains(status) else {
-            throw StS1Workshop.Failure("上传 \(relativePath) 到云端存储失败（HTTP \(status)）。")
+            throw StS1Workshop.Failure(L("Uploading %@ to cloud storage failed (HTTP %@).", relativePath, status))
         }
     }
 
@@ -1872,7 +1872,7 @@ final class StS1CloudSyncModel: ObservableObject {
             completeReq.serialize()
         }
         if eresult == 1 {
-            try Self.check(res, context: "结束 Steam 云端上传批次")
+            try Self.check(res, context: L("Finishing the Steam Cloud upload batch"))
         }
     }
 
@@ -1880,16 +1880,16 @@ final class StS1CloudSyncModel: ObservableObject {
         guard eresult == 1 || eresult == 0 else {
             let detail: String
             switch eresult {
-            case 2: detail = "Steam 云端暂时不可用，请稍后重试。"
-            case 8: detail = "请求参数无效（请尝试重新刷新云存档列表）。"
-            case 9: detail = "云端未找到目标存档文件。"
-            case 15: detail = "当前账号无权访问此应用的 Steam 云存档。"
-            case 16: detail = "Steam 云端响应超时，请稍后重试。"
-            case 25: detail = "Steam 云存档配额或并发批次已达上限，请稍后再试。"
-            case 84: detail = "操作过于频繁，请稍候再试。"
-            default: detail = "Steam 返回错误码 \(eresult)。"
+            case 2: detail = L("Steam Cloud is temporarily unavailable. Try again later.")
+            case 8: detail = L("Invalid request (try refreshing the cloud save list).")
+            case 9: detail = L("The save file wasn't found in the cloud.")
+            case 15: detail = L("This account can't access this app's Steam Cloud saves.")
+            case 16: detail = L("Steam Cloud timed out. Try again later.")
+            case 25: detail = L("Steam Cloud quota or batch limit reached. Try again later.")
+            case 84: detail = L("Too many operations. Wait a moment and try again.")
+            default: detail = L("Steam returned error code %@.", eresult)
             }
-            throw StS1Workshop.Failure("\(context)失败：\(detail)")
+            throw StS1Workshop.Failure(L("%@ failed: %@", context, detail))
         }
     }
 

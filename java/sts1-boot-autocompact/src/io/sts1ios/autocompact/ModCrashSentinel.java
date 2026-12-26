@@ -45,7 +45,7 @@ public final class ModCrashSentinel {
             PendingState prev = GSON.fromJson(reader, PendingState.class);
             if (prev != null && prev.activeModId != null && !prev.activeModId.isEmpty()
                 && !"sts1ioscompat".equalsIgnoreCase(prev.activeModId)) {
-                String msg = "上次启动在 [" + prev.phase + "] 阶段异常退出，崩溃哨兵已自动隔离可疑模组：" + prev.activeModId;
+                String msg = io.sts1ios.gdx.L10n.t("The last launch crashed during [%@]. The crash sentinel quarantined the suspected mod: %@", prev.phase, prev.activeModId);
                 System.err.println("[Sentinel] " + msg);
                 store.quarantineMod(prev.activeModId, prev.phase, msg);
                 ModControlStore.ModCompatReportJSON report = store.loadReport();

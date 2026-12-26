@@ -140,7 +140,7 @@ public final class ModControlStore {
         if (modId == null || modId.isEmpty()) return;
         ModControlJSON ctrl = loadControl();
         ctrl.quarantined.put(modId, new QuarantinedModRecord(
-            reason == null ? "启动加载或补丁阶段发生崩溃，已自动安全隔离。" : reason,
+            reason == null ? io.sts1ios.gdx.L10n.t("Crashed while loading or patching at launch; quarantined automatically.") : reason,
             phase == null ? "boot" : phase,
             System.currentTimeMillis() / 1000L
         ));

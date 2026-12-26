@@ -68,7 +68,7 @@ public class GdxSdlApplication implements Application {
     }
 
     private void mainLoop() {
-        GdxSdlNatives.setLoadingProgress(95, "正在加载游戏资源...");
+        GdxSdlNatives.setLoadingProgress(95, io.sts1ios.gdx.L10n.t("Loading game assets..."));
         listener.create();
         syncViewportAndResize(graphics.getWidth(), graphics.getHeight());
 
@@ -93,7 +93,7 @@ public class GdxSdlApplication implements Application {
 
             if (!firstFrameRendered) {
                 firstFrameRendered = true;
-                GdxSdlNatives.setLoadingProgress(100, "进入游戏");
+                GdxSdlNatives.setLoadingProgress(100, io.sts1ios.gdx.L10n.t("Starting the game"));
             }
         }
 

@@ -74,6 +74,7 @@ OBJC_SRCS=(
     "$ROOT/native/main_bridge.m"
     "$ROOT/native/SVArchiveExtractor.m"
     "$ROOT/native/SVDownloader.m"
+    "$ROOT/native/sts1_l10n.m"
 )
 
 OBJS=()
@@ -160,6 +161,10 @@ echo "::endgroup::"
 echo "::group::Assemble unsigned SlayTheSpire.app bundle & shell IPA"
 cp "$ROOT/native/Info.plist" "$APP_DIR/Info.plist"
 plutil -convert binary1 "$APP_DIR/Info.plist" 2>/dev/null || true
+# App UI translations (native/sts1_l10n.m, java L10n). English is the source text in code.
+for lproj in "$ROOT"/native/l10n/*.lproj; do
+    cp -R "$lproj" "$APP_DIR/"
+done
 
 cp -R "$JVM_DIR/runtime" "$APP_DIR/runtime"
 if [ -f "$JVM_DIR/RuntimePatch.jar" ]; then

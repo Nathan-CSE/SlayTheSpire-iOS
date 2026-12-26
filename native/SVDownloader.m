@@ -1,4 +1,5 @@
 #import "SVDownloader.h"
+#import "sts1_l10n.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -9,7 +10,7 @@ NSErrorDomain const SVDownloadErrorDomain = @"com.svmono.downloader";
 static NSError *SVDownloadMakeError(SVDownloadErrorCode code, NSString *msg) {
     return [NSError errorWithDomain:SVDownloadErrorDomain
                                code:code
-                           userInfo:@{NSLocalizedDescriptionKey: msg ?: @"下载失败"}];
+                           userInfo:@{NSLocalizedDescriptionKey: msg ?: StS1L(@"Download failed")}];
 }
 
 static NSString *SVDownloadSanitizeStem(NSString *raw) {
@@ -66,7 +67,7 @@ typedef NS_ENUM(NSInteger, SVChunkState) {
     self = [super init];
     if (self) {
         _totalBytes = -1;
-        _statusMessage = @"正在连接下载节点…";
+        _statusMessage = StS1L(@"Connecting to the download server…");
         _resolvedFileName = @"mod_download.zip";
         _directURLString = @"";
     }
@@ -134,7 +135,7 @@ typedef NS_ENUM(NSInteger, SVChunkState) {
         _currentConcurrency = _configuredConnections;
         _fd = -1;
         _totalBytes = -1;
-        _statusMessage = @"正在探测多线程下载节点…";
+        _statusMessage = StS1L(@"Checking for multi-connection downloads…");
         _chunks = [NSMutableArray array];
         _taskToChunk = [NSMutableDictionary dictionary];
         _progressBlock = [progress copy];
@@ -157,7 +158,7 @@ typedef NS_ENUM(NSInteger, SVChunkState) {
     dispatch_async(self.stateQueue, ^{
         if (self.cancelled || self.finished) return;
         if (!self.request.url) {
-            [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorInvalidURL, @"下载链接无效")];
+            [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorInvalidURL, StS1L(@"Invalid download link"))];
             return;
         }
 
@@ -277,7 +278,7 @@ typedef NS_ENUM(NSInteger, SVChunkState) {
 - (void)startProbeLocked {
     if (self.cancelled || self.finished || self.paused) return;
     self.probeHandledResponse = NO;
-    self.statusMessage = @"正在探测多线程下载节点…";
+    self.statusMessage = StS1L(@"Checking for multi-connection downloads…");
     [self emitProgressLockedForce:YES];
 
     NSMutableURLRequest *req = [self buildBaseURLRequestForURL:self.effectiveURL];
@@ -292,17 +293,17 @@ typedef NS_ENUM(NSInteger, SVChunkState) {
     self.supportsMultiStream = NO;
     [self prepareDestinationLocked];
     if (self.fd < 0) {
-        [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorIOFailed, @"无法创建临时下载文件（请检查存储空间）")];
+        [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorIOFailed, StS1L(@"Couldn't create a temporary download file (check free storage)"))];
         return;
     }
 
     NSMutableURLRequest *req = [self buildBaseURLRequestForURL:self.effectiveURL];
     if (offset > 0) {
         [req setValue:[NSString stringWithFormat:@"bytes=%lld-", offset] forHTTPHeaderField:@"Range"];
-        self.statusMessage = [NSString stringWithFormat:@"单线程断点续传中 (第 %lu 次重试)", (unsigned long)self.singleStreamRetryCount];
+        self.statusMessage = [NSString stringWithFormat:StS1L(@"Resuming on one connection (retry %lu)"), (unsigned long)self.singleStreamRetryCount];
     } else {
         self.bytesDownloaded = 0;
-        self.statusMessage = @"单线程高速直链下载中…";
+        self.statusMessage = StS1L(@"Downloading on one connection…");
     }
     self.singleTask = [self.session dataTaskWithRequest:req];
     [self.singleTask resume];
@@ -312,7 +313,7 @@ typedef NS_ENUM(NSInteger, SVChunkState) {
 - (void)beginMultiStreamLocked {
     [self prepareDestinationLocked];
     if (self.fd < 0) {
-        [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorIOFailed, @"无法创建临时下载文件（请检查存储空间）")];
+        [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorIOFailed, StS1L(@"Couldn't create a temporary download file (check free storage)"))];
         return;
     }
 
@@ -348,8 +349,8 @@ typedef NS_ENUM(NSInteger, SVChunkState) {
 
     self.currentConcurrency = MIN(self.currentConcurrency, MAX((NSUInteger)1, self.chunks.count));
     self.statusMessage = (self.currentConcurrency > 1)
-        ? [NSString stringWithFormat:@"⚡ %lu 线程分片加速中", (unsigned long)self.currentConcurrency]
-        : @"单线程直链下载中";
+        ? [NSString stringWithFormat:StS1L(@"⚡ Downloading on %lu connections"), (unsigned long)self.currentConcurrency]
+        : StS1L(@"Downloading on one connection");
 
     [self scheduleWorkersLocked];
     [self emitProgressLockedForce:YES];
@@ -405,10 +406,10 @@ typedef NS_ENUM(NSInteger, SVChunkState) {
     [fm removeItemAtURL:self.finalDestURL error:nil];
     NSError *mvErr = nil;
     if (![fm moveItemAtURL:self.partFileURL toURL:self.finalDestURL error:&mvErr]) {
-        [self finishLockedWithURL:nil error:mvErr ?: SVDownloadMakeError(SVDownloadErrorIOFailed, @"保存下载文件失败")];
+        [self finishLockedWithURL:nil error:mvErr ?: SVDownloadMakeError(SVDownloadErrorIOFailed, StS1L(@"Saving the download failed"))];
         return;
     }
-    self.statusMessage = @"下载完成，准备解压安装…";
+    self.statusMessage = StS1L(@"Download finished, preparing to unpack and install…");
     [self emitProgressLockedForce:YES];
     [self finishLockedWithURL:self.finalDestURL error:nil];
 }
@@ -482,7 +483,7 @@ typedef NS_ENUM(NSInteger, SVChunkState) {
     p.supportsMultiStream = self.supportsMultiStream;
     p.isPaused = self.paused;
     p.retryCount = self.totalRetries;
-    p.statusMessage = self.statusMessage ?: @"下载中…";
+    p.statusMessage = self.statusMessage ?: StS1L(@"Downloading…");
     p.resolvedFileName = self.resolvedFileName ?: @"mod_download.zip";
     p.directURLString = self.directURLString;
 
@@ -498,7 +499,7 @@ typedef NS_ENUM(NSInteger, SVChunkState) {
     dispatch_async(self.stateQueue, ^{
         if (self.finished || self.cancelled || self.paused) return;
         self.paused = YES;
-        self.statusMessage = @"已暂停（支持断点续传）";
+        self.statusMessage = StS1L(@"Paused (can resume)");
         if (self.probeTask) {
             [self.probeTask cancel];
             self.probeTask = nil;
@@ -531,8 +532,8 @@ typedef NS_ENUM(NSInteger, SVChunkState) {
 
         if (self.supportsMultiStream && self.chunks.count > 0) {
             self.statusMessage = (self.currentConcurrency > 1)
-                ? [NSString stringWithFormat:@"⚡ %lu 线程断点续传中", (unsigned long)self.currentConcurrency]
-                : @"单线程断点续传中";
+                ? [NSString stringWithFormat:StS1L(@"⚡ Resuming on %lu connections"), (unsigned long)self.currentConcurrency]
+                : StS1L(@"Resuming on one connection");
             [self scheduleWorkersLocked];
             [self emitProgressLockedForce:YES];
         } else if (self.singleStreamMode) {
@@ -547,7 +548,7 @@ typedef NS_ENUM(NSInteger, SVChunkState) {
     dispatch_async(self.stateQueue, ^{
         if (self.finished || self.cancelled) return;
         self.cancelled = YES;
-        [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorCancelled, @"下载已取消")];
+        [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorCancelled, StS1L(@"Download cancelled"))];
     });
 }
 
@@ -629,10 +630,10 @@ didReceiveResponse:(NSURLResponse *)response
             [self prepareDestinationLocked];
             if (self.fd < 0) {
                 completionHandler(NSURLSessionResponseCancel);
-                [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorIOFailed, @"无法创建临时文件")];
+                [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorIOFailed, StS1L(@"Couldn't create a temporary file"))];
                 return;
             }
-            self.statusMessage = @"单线程高速直链下载中…";
+            self.statusMessage = StS1L(@"Downloading on one connection…");
             [self emitProgressLockedForce:YES];
             completionHandler(NSURLSessionResponseAllow);
             return;
@@ -650,13 +651,13 @@ didReceiveResponse:(NSURLResponse *)response
 
         if (code == 401 || code == 403 || code == 410) {
             [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorAuthOrExpired,
-                [NSString stringWithFormat:@"下载直链鉴权拒绝或已过期 (HTTP %ld)", (long)code])];
+                [NSString stringWithFormat:StS1L(@"Download link refused or expired (HTTP %ld)"), (long)code])];
             return;
         }
         if ((code == 429 || code == 502 || code == 503 || code == 504) && self.probeRetryCount < 3) {
             self.probeRetryCount++;
             self.totalRetries++;
-            self.statusMessage = [NSString stringWithFormat:@"🔄 节点繁忙 (HTTP %ld)，自动重试中…", (long)code];
+            self.statusMessage = [NSString stringWithFormat:StS1L(@"🔄 Server busy (HTTP %ld), retrying…"), (long)code];
             [self emitProgressLockedForce:YES];
             double delay = 1.5 * self.probeRetryCount;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), self.stateQueue, ^{
@@ -665,7 +666,7 @@ didReceiveResponse:(NSURLResponse *)response
             return;
         }
         [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorHTTPFailed,
-            [NSString stringWithFormat:@"服务器返回异常状态码 HTTP %ld", (long)code])];
+            [NSString stringWithFormat:StS1L(@"Server returned unexpected status HTTP %ld"), (long)code])];
         return;
     }
 
@@ -684,7 +685,7 @@ didReceiveResponse:(NSURLResponse *)response
         completionHandler(NSURLSessionResponseCancel);
         if (code == 401 || code == 403 || code == 410) {
             [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorAuthOrExpired,
-                [NSString stringWithFormat:@"直链失效 (HTTP %ld)", (long)code])];
+                [NSString stringWithFormat:StS1L(@"Download link no longer valid (HTTP %ld)"), (long)code])];
             return;
         }
         return;
@@ -713,10 +714,10 @@ didReceiveResponse:(NSURLResponse *)response
         self.totalRetries++;
         if (chunk.retryCount > 6) {
             [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorRetriesExhausted,
-                [NSString stringWithFormat:@"节点持续限流 (HTTP %ld)，请稍后重试", (long)code])];
+                [NSString stringWithFormat:StS1L(@"Server keeps rate-limiting (HTTP %ld). Try again later"), (long)code])];
             return;
         }
-        self.statusMessage = [NSString stringWithFormat:@"🔄 节点限流，已自动降速至 %lu 线程续传…", (unsigned long)self.currentConcurrency];
+        self.statusMessage = [NSString stringWithFormat:StS1L(@"🔄 Rate-limited, resuming on %lu connections…"), (unsigned long)self.currentConcurrency];
         [self emitProgressLockedForce:YES];
         double delay = MIN(5.0, 1.2 * chunk.retryCount);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), self.stateQueue, ^{
@@ -744,14 +745,14 @@ didReceiveResponse:(NSURLResponse *)response
     chunk.dataTask = nil;
     if (code == 401 || code == 403 || code == 410) {
         [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorAuthOrExpired,
-            [NSString stringWithFormat:@"下载链接已过期或被拒绝 (HTTP %ld)", (long)code])];
+            [NSString stringWithFormat:StS1L(@"Download link expired or refused (HTTP %ld)"), (long)code])];
     } else {
         chunk.state = SVChunkStatePending;
         chunk.retryCount++;
         self.totalRetries++;
         if (chunk.retryCount > 6) {
             [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorHTTPFailed,
-                [NSString stringWithFormat:@"分片下载失败 (HTTP %ld)", (long)code])];
+                [NSString stringWithFormat:StS1L(@"Chunk download failed (HTTP %ld)"), (long)code])];
         } else {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), self.stateQueue, ^{
                 [self scheduleWorkersLocked];
@@ -768,7 +769,7 @@ didReceiveResponse:(NSURLResponse *)response
     if (dataTask == self.singleTask) {
         if (![self writeBytesLocked:(const uint8_t *)data.bytes length:data.length atOffset:self.bytesDownloaded]) {
             [dataTask cancel];
-            [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorIOFailed, @"写入下载文件失败（请检查剩余存储空间）")];
+            [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorIOFailed, StS1L(@"Writing the download failed (check free storage)"))];
             return;
         }
         self.bytesDownloaded += (int64_t)data.length;
@@ -784,7 +785,7 @@ didReceiveResponse:(NSURLResponse *)response
     size_t toWrite = (size_t)MIN((uint64_t)data.length, (uint64_t)remaining);
     if (![self writeBytesLocked:(const uint8_t *)data.bytes length:toWrite atOffset:chunk.cursor]) {
         [dataTask cancel];
-        [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorIOFailed, @"写入分片数据失败（请检查剩余存储空间）")];
+        [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorIOFailed, StS1L(@"Writing chunk data failed (check free storage)"))];
         return;
     }
     chunk.cursor += (int64_t)toWrite;
@@ -803,7 +804,7 @@ didCompleteWithError:(nullable NSError *)error {
         if (error && self.probeRetryCount < 3) {
             self.probeRetryCount++;
             self.totalRetries++;
-            self.statusMessage = [NSString stringWithFormat:@"🔄 探测超时，自动重连中 (第 %lu 次)…", (unsigned long)self.probeRetryCount];
+            self.statusMessage = [NSString stringWithFormat:StS1L(@"🔄 Check timed out, reconnecting (attempt %lu)…"), (unsigned long)self.probeRetryCount];
             [self emitProgressLockedForce:YES];
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * self.probeRetryCount * NSEC_PER_SEC)), self.stateQueue, ^{
                 [self startProbeLocked];
@@ -812,7 +813,7 @@ didCompleteWithError:(nullable NSError *)error {
         }
         if (error) {
             [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorRetriesExhausted,
-                [NSString stringWithFormat:@"连接下载节点失败：%@", error.localizedDescription ?: @"请求超时"])];
+                [NSString stringWithFormat:StS1L(@"Connecting to the download server failed: %@"), error.localizedDescription ?: StS1L(@"Request timed out")])];
         }
         return;
     }
@@ -837,7 +838,7 @@ didCompleteWithError:(nullable NSError *)error {
             self.singleStreamRetryCount++;
             self.totalRetries++;
             int64_t resumeOff = self.bytesDownloaded;
-            self.statusMessage = [NSString stringWithFormat:@"🔄 网络波动，单线程自动续传 (第 %lu 次)…", (unsigned long)self.singleStreamRetryCount];
+            self.statusMessage = [NSString stringWithFormat:StS1L(@"🔄 Network unstable, resuming on one connection (attempt %lu)…"), (unsigned long)self.singleStreamRetryCount];
             [self emitProgressLockedForce:YES];
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * self.singleStreamRetryCount * NSEC_PER_SEC)), self.stateQueue, ^{
                 [self startSingleStreamLockedFromOffset:resumeOff];
@@ -845,7 +846,7 @@ didCompleteWithError:(nullable NSError *)error {
             return;
         }
         [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorRetriesExhausted,
-            [NSString stringWithFormat:@"下载多次重试后仍中断：%@", error.localizedDescription ?: @"网络超时"])];
+            [NSString stringWithFormat:StS1L(@"Download still interrupted after several retries: %@"), error.localizedDescription ?: StS1L(@"Network timed out")])];
         return;
     }
 
@@ -862,8 +863,8 @@ didCompleteWithError:(nullable NSError *)error {
     if (!error && chunk.cursor > chunk.endOffset) {
         chunk.state = SVChunkStateDone;
         self.statusMessage = (self.currentConcurrency > 1)
-            ? [NSString stringWithFormat:@"⚡ %lu 线程分片加速中", (unsigned long)self.currentConcurrency]
-            : @"单线程直链下载中";
+            ? [NSString stringWithFormat:StS1L(@"⚡ Downloading on %lu connections"), (unsigned long)self.currentConcurrency]
+            : StS1L(@"Downloading on one connection");
         [self emitProgressLockedForce:NO];
         [self scheduleWorkersLocked];
         return;
@@ -874,11 +875,11 @@ didCompleteWithError:(nullable NSError *)error {
     self.totalRetries++;
     if (chunk.retryCount > 6) {
         [self finishLockedWithURL:nil error:SVDownloadMakeError(SVDownloadErrorRetriesExhausted,
-            [NSString stringWithFormat:@"分片多次重连失败：%@", error.localizedDescription ?: @"节点连接中断"])];
+            [NSString stringWithFormat:StS1L(@"Chunk failed after several reconnects: %@"), error.localizedDescription ?: StS1L(@"Server connection lost")])];
         return;
     }
 
-    self.statusMessage = [NSString stringWithFormat:@"🔄 节点波动，分片自动断点续传 (第 %lu 次)", (unsigned long)self.totalRetries];
+    self.statusMessage = [NSString stringWithFormat:StS1L(@"🔄 Server unstable, resuming chunks (attempt %lu)"), (unsigned long)self.totalRetries];
     [self emitProgressLockedForce:YES];
     double delay = MIN(5.0, 0.8 * chunk.retryCount);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), self.stateQueue, ^{

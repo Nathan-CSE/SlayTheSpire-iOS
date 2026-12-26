@@ -69,6 +69,7 @@ public final class StS1TestSuite {
         testAutoCompatRewriterAndCache();
         testSystemClassLoaderAndModInfo();
         testDesktopJarShadersAndMtsScanIfPresent();
+        testL10n();
         System.out.println("=== ALL TESTS PASSED (" + passed + " suites) ===");
     }
 
@@ -704,6 +705,27 @@ public final class StS1TestSuite {
             com.badlogic.gdx.Gdx.files = prevFiles;
             com.badlogic.gdx.Gdx.net = prevNet;
         }
+    }
+
+    private static void testL10n() throws Exception {
+        java.util.Map<String, String> t = io.sts1ios.gdx.L10n.parseStrings(
+                "/* header */\n\"Hello\" = \"你好\";\n// note\n\"A \\\"q\\\"\\n\" = \"B\\u4e2d\";\n\"%@ of %@\" = \"%2$@ 中的 %1$@\";\n");
+        check("你好".equals(t.get("Hello")), "strings: plain entry");
+        check("B\u4e2d".equals(t.get("A \"q\"\n")), "strings: escapes");
+        check("3 中的 1".equals(io.sts1ios.gdx.L10n.format(t.get("%@ of %@"), 1, 3)), "format: positional args");
+        check("Downloading 50% · 2 MB".equals(io.sts1ios.gdx.L10n.format("Downloading %@%% · %@", 50, "2 MB")), "format: %% and sequential args");
+        // The real zh-Hans table parses and has the keys the Java side uses.
+        File zh = new File("native/l10n/zh-Hans.lproj/Localizable.strings");
+        if (zh.isFile()) {
+            java.util.Map<String, String> table = io.sts1ios.gdx.L10n.parseStrings(
+                    new String(java.nio.file.Files.readAllBytes(zh.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+            check(table.size() > 400, "zh-Hans table parsed (" + table.size() + " entries)");
+            check("正在加载游戏资源...".equals(table.get("Loading game assets...")), "zh-Hans: Java loading string");
+            check("正在体检模组 (%@/%@): %@".equals(table.get("Checking mods (%@/%@): %@")), "zh-Hans: format string");
+        }
+        // Without -Dsts1.ios.lang the text stays English.
+        check("Checking mods (1/2): x".equals(io.sts1ios.gdx.L10n.t("Checking mods (%@/%@): %@", 1, 2, "x")), "t: English fallback");
+        pass("L10n strings parser and formatting");
     }
 
     private static void deleteRecursive(File f) {

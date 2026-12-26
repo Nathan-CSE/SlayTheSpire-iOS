@@ -58,7 +58,7 @@ public final class ModCompatRewriter {
         if (cachedJar.isFile() && cachedJar.length() > 128 && marker.isFile()) {
             result.outputJar = cachedJar;
             result.cacheHit = true;
-            result.actions.add("命中 AutoCompat 缓存 (" + hash.substring(0, 8) + ")");
+            result.actions.add(io.sts1ios.gdx.L10n.t("AutoCompat cache hit (%@)", hash.substring(0, 8)));
             return result;
         }
 
@@ -98,7 +98,7 @@ public final class ModCompatRewriter {
                     String norm = FragmentShaderCompat.normalizeFragmentShader(src);
                     if (!norm.equals(src)) {
                         result.totalShaderRewrites++;
-                        appliedTags.add("适配片段着色器 ES 精度与语法");
+                        appliedTags.add(io.sts1ios.gdx.L10n.t("Adapted fragment shader to GLSL ES precision and syntax"));
                         raw = norm.getBytes(StandardCharsets.UTF_8);
                     }
                 } else if (isVertexShaderResource(name)) {
@@ -106,7 +106,7 @@ public final class ModCompatRewriter {
                     String norm = FragmentShaderCompat.normalizeVertexShader(src);
                     if (!norm.equals(src)) {
                         result.totalShaderRewrites++;
-                        appliedTags.add("适配顶点着色器 ES 语法");
+                        appliedTags.add(io.sts1ios.gdx.L10n.t("Adapted vertex shader to GLSL ES syntax"));
                         raw = norm.getBytes(StandardCharsets.UTF_8);
                     }
                 }
@@ -122,7 +122,7 @@ public final class ModCompatRewriter {
             tmpJar.delete();
             result.outputJar = inputJar;
             ModControlStore.writeAtomic(marker, "clean=1\n");
-            result.actions.add("检测通过：无需字节码重写");
+            result.actions.add(io.sts1ios.gdx.L10n.t("Check passed: no bytecode rewrite needed"));
             return result;
         }
 
@@ -193,7 +193,7 @@ public final class ModCompatRewriter {
                                 String fixed = fixBackslashLiteral(s);
                                 if (!fixed.equals(s)) {
                                     count[0]++;
-                                    tags.add("修正 Windows 反斜杠路径字符");
+                                    tags.add(io.sts1ios.gdx.L10n.t("Fixed Windows backslash paths"));
                                     super.visitLdcInsn(fixed);
                                     return;
                                 }
@@ -207,21 +207,21 @@ public final class ModCompatRewriter {
                             if ("javax/swing/JOptionPane".equals(owner)) {
                                 if ("showMessageDialog".equals(name) && "(Ljava/awt/Component;Ljava/lang/Object;)V".equals(descriptor)) {
                                     count[0]++;
-                                    tags.add("安全拦截桌面弹窗 JOptionPane");
+                                    tags.add(io.sts1ios.gdx.L10n.t("Blocked desktop JOptionPane dialog"));
                                     super.visitMethodInsn(Opcodes.INVOKESTATIC, HOOK_OWNER, "showMessageDialog",
                                         "(Ljava/lang/Object;Ljava/lang/Object;)V", false);
                                     return;
                                 }
                                 if ("showMessageDialog".equals(name) && "(Ljava/awt/Component;Ljava/lang/Object;Ljava/lang/String;I)V".equals(descriptor)) {
                                     count[0]++;
-                                    tags.add("安全拦截桌面弹窗 JOptionPane");
+                                    tags.add(io.sts1ios.gdx.L10n.t("Blocked desktop JOptionPane dialog"));
                                     super.visitMethodInsn(Opcodes.INVOKESTATIC, HOOK_OWNER, "showMessageDialog",
                                         "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;I)V", false);
                                     return;
                                 }
                                 if ("showConfirmDialog".equals(name) && "(Ljava/awt/Component;Ljava/lang/Object;)I".equals(descriptor)) {
                                     count[0]++;
-                                    tags.add("安全拦截桌面确认框 JOptionPane");
+                                    tags.add(io.sts1ios.gdx.L10n.t("Blocked desktop JOptionPane confirm dialog"));
                                     super.visitMethodInsn(Opcodes.INVOKESTATIC, HOOK_OWNER, "showConfirmDialog",
                                         "(Ljava/lang/Object;Ljava/lang/Object;)I", false);
                                     return;
@@ -231,26 +231,26 @@ public final class ModCompatRewriter {
                             if ("java/awt/Desktop".equals(owner)) {
                                 if ("isDesktopSupported".equals(name)) {
                                     count[0]++;
-                                    tags.add("适配移除 java.awt.Desktop 系统调用");
+                                    tags.add(io.sts1ios.gdx.L10n.t("Removed java.awt.Desktop system call"));
                                     super.visitMethodInsn(Opcodes.INVOKESTATIC, HOOK_OWNER, "isDesktopSupported", "()Z", false);
                                     return;
                                 }
                                 if ("getDesktop".equals(name)) {
                                     count[0]++;
-                                    tags.add("适配移除 java.awt.Desktop 系统调用");
+                                    tags.add(io.sts1ios.gdx.L10n.t("Removed java.awt.Desktop system call"));
                                     super.visitInsn(Opcodes.ACONST_NULL);
                                     return;
                                 }
                                 if ("browse".equals(name) && "(Ljava/net/URI;)V".equals(descriptor)) {
                                     count[0]++;
-                                    tags.add("适配移除 java.awt.Desktop.browse");
+                                    tags.add(io.sts1ios.gdx.L10n.t("Removed java.awt.Desktop.browse"));
                                     super.visitMethodInsn(Opcodes.INVOKESTATIC, HOOK_OWNER, "openUrl",
                                         "(Ljava/lang/Object;Ljava/lang/Object;)V", false);
                                     return;
                                 }
                                 if ("open".equals(name) && "(Ljava/io/File;)V".equals(descriptor)) {
                                     count[0]++;
-                                    tags.add("适配移除 java.awt.Desktop.open");
+                                    tags.add(io.sts1ios.gdx.L10n.t("Removed java.awt.Desktop.open"));
                                     super.visitMethodInsn(Opcodes.INVOKESTATIC, HOOK_OWNER, "openFile",
                                         "(Ljava/lang/Object;Ljava/io/File;)V", false);
                                     return;
