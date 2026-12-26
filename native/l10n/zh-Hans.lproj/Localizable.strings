@@ -351,6 +351,7 @@
 "Server returned unexpected status HTTP %ld" = "服务器返回异常状态码 HTTP %ld";
 "Shares Steam Cloud saves (AppID 646570) with Steam on PC and Steam Deck. Unmodded and modded (modded/) saves sync separately, and a PC only uploads modded/ when launched with mods. Game settings (graphics, sound, controls and gameplay options) and mods' private folder mod_data/ stay on each device and aren't synced." = "与 PC Steam / Steam Deck 官方云存档（AppID 646570）互通：原版存档与模组存档（modded/）独立同步；PC 端仅在使用模组启动时才会上传 modded/。游戏设置（画质、声音、操作和游戏选项）与第三方模组私有目录 mod_data/ 保持各设备独立，不参与云同步。";
 "Show mod shortcut bar (F1 / Tab / Esc / keyboard)" = "显示模组快捷键栏（F1 / Tab / Esc / 键盘）";
+"Show a dot where you tap" = "在点按位置显示圆点";
 "Showing %@ / %@" = "已显示 %@ / %@";
 "Sign in" = "登录";
 "Sign in and verify a Steam account that owns Slay the Spire first." = "请先登录并验证拥有《杀戮尖塔》正版许可的 Steam 账号。";
