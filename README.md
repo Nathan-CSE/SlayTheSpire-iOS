@@ -15,10 +15,11 @@ Native iOS `arm64` port of **Slay the Spire (1)** with **ModTheSpire**, **AutoCo
   - `UIApplicationSceneManifest` (`StS1SceneDelegate`): adaptive fullscreen on iPad & unfolded iPhone Duo without compat letterbox, landscape lock on compact iPhones, `CADisplayLink` 30/60/120 Hz + thermal throttling
 - **SwiftUI Hub (`native/ui/`, `native/workshop/`)**:
   - Draggable floating `⚙` gear orb (3s auto-hide with optional always-visible toggle, interactive layout editor, reset defaults)
-  - Live touch quick settings: Tap-to-Lift card play, Re-tap action (`放下`/`出牌`/`无动作`), Lift height (`0..100%`), Two-finger Right-click inspect, Hide enemy intent tooltip while targeting, FPS tier (`30/60/120`), Thermal guard, Optional `F1/Tab/Esc/RMB/Keyboard` mod shortcut bar
-  - **模组管理**: Mod list (`ModTheSpire.json`), cover art, Workshop ID filtering, AutoCompat diagnostic reports, Crash Sentinel quarantine inspection & release, archive import (`Inbox` + Files picker)
-  - **Steam 创意工坊 (AppID `646570`)**: Ownership verification, Popular/Subscribed/Recent/Search, direct URL/ID install, recursive dependency resolution (`ModTheSpire`, `BaseMod`, `StSLib`, etc.), live paginated comments with author badges, high-downvote/banned safety banners, atomic deploy
-  - **Steam 云存档 (AppID `646570`)**: Smart bidirectional merge / pull / push for `preferences/`, `saves/`, and `runs/` with SHA-1 diffing and local backup snapshots
+  - Live touch quick settings: Tap-to-Lift card play, Re-tap action (put down / play / nothing), Lift height (`0..100%`), Two-finger Right-click inspect, Hide enemy intent tooltip while targeting, FPS tier (`30/60/120`), Thermal guard, Optional `F1/Tab/Esc/RMB/Keyboard` mod shortcut bar
+  - App language: English or Simplified Chinese, or follow the system (`native/l10n/`; add a language with a new `<code>.lproj/Localizable.strings`, checked by `scripts/check_l10n.py`)
+  - **Mods**: Mod list (`ModTheSpire.json`), cover art, Workshop ID filtering, AutoCompat diagnostic reports, Crash Sentinel quarantine inspection & release, archive import (`Inbox` + Files picker)
+  - **Steam Workshop (AppID `646570`)**: Ownership verification, Popular/Subscribed/Recent/Search, direct URL/ID install, recursive dependency resolution (`ModTheSpire`, `BaseMod`, `StSLib`, etc.), live paginated comments with author badges, high-downvote/banned safety banners, atomic deploy
+  - **Steam Cloud saves (AppID `646570`)**: Smart bidirectional merge / pull / push for `preferences/`, `saves/`, and `runs/` with SHA-1 diffing and local backup snapshots
 - **Java Compatibility & Modding Stack (`java/`)**:
   - `gdx-ios-sdl2`: iOS LibGDX 1.9.5 + LWJGL2 + Steamworks4j + DiscordRPC + `javafx.util.Pair` shims
   - `modthespire`: Extended ModTheSpire 3.30.3 (`--skip-launcher`, tolerant `@SpirePatch` fallback, fast annotation & patched-JAR cache)

@@ -226,7 +226,7 @@ public class Loader
                         checkFileInfo(new File("SlayTheSpire.app/Contents/Resources"));
 
                         System.err.println("Unable to find '" + STS_JAR + "'");
-                        GdxSdlNatives.showFatalError("找不到游戏核心 JAR", STS_JAR);
+                        GdxSdlNatives.showFatalError(io.sts1ios.gdx.L10n.t("Game JAR not found"), STS_JAR);
                         return;
                     } else {
                         System.out.println("Using Mac version at: " + MAC_STS_JAR);
@@ -320,7 +320,7 @@ public class Loader
                 boolean deltaHit = deltaCacheJar != null && deltaCacheJar.isFile() && deltaCacheJar.length() > 128;
                 if (deltaHit) {
                     System.out.println("[MTS-iOS] Hit patched-delta cache: " + deltaCacheJar.getName());
-                    GdxSdlNatives.setLoadingProgress(75, "命中补丁缓存，极速加载中...");
+                    GdxSdlNatives.setLoadingProgress(75, io.sts1ios.gdx.L10n.t("Patch cache hit, fast loading..."));
                     try (FileInputStream dfis = new FileInputStream(deltaCacheJar)) {
                         loader.loadOverrideJarStream(dfis);
                     }
@@ -330,7 +330,7 @@ public class Loader
                     MTSClassLoader tmpPatchingLoader = new MTSClassLoader(Loader.class.getResourceAsStream(COREPATCHES_JAR), buildUrlArray(MODINFOS), Loader.class.getClassLoader());
 
                     System.out.println("Begin patching...");
-                    GdxSdlNatives.setLoadingProgress(62, "正在应用 @SpirePatch 引擎补丁...");
+                    GdxSdlNatives.setLoadingProgress(62, io.sts1ios.gdx.L10n.t("Applying @SpirePatch engine patches..."));
                     MTSClassPool pool = new MTSClassPool(tmpPatchingLoader);
 
                     MODINFOS = Patcher.sideloadMods(tmpPatchingLoader, loader, pool, ALLMODINFOS, MODINFOS);
@@ -340,7 +340,7 @@ public class Loader
                     Patcher.patchEnums(tmpPatchingLoader, pool, MODINFOS);
                     System.out.println("Done.");
 
-                    GdxSdlNatives.setLoadingProgress(70, "正在注入模组代码补丁...");
+                    GdxSdlNatives.setLoadingProgress(70, io.sts1ios.gdx.L10n.t("Injecting mod patches..."));
                     Patcher.injectPatches(tmpPatchingLoader, pool, Patcher.findPatches(new URL[]{corePatchesURL}));
                     Patcher.injectPatches(tmpPatchingLoader, pool, Patcher.findPatches(MODINFOS));
 
@@ -398,7 +398,7 @@ public class Loader
                 VERSION_NUM.set(null, oldVersion + " [ModTheSpire " + MTS_VERSION + "]");
 
                 System.out.println("Initializing mods...");
-                GdxSdlNatives.setLoadingProgress(85, "正在初始化模组入口 (@SpireInitializer)...");
+                GdxSdlNatives.setLoadingProgress(85, io.sts1ios.gdx.L10n.t("Initializing mods (@SpireInitializer)..."));
                 Patcher.initializeMods(loader, MODINFOS);
                 System.out.println("Done.");
                 System.out.println();
@@ -425,13 +425,13 @@ public class Loader
                 return;
             }
             System.out.println("Starting game...");
-            GdxSdlNatives.setLoadingProgress(90, "正在启动杀戮尖塔...");
+            GdxSdlNatives.setLoadingProgress(90, io.sts1ios.gdx.L10n.t("Starting Slay the Spire..."));
             Class<?> cls = loader.loadClass("com.megacrit.cardcrawl.desktop.DesktopLauncher");
             Method method = cls.getDeclaredMethod("main", String[].class);
             method.invoke(null, (Object) ARGS);
         } catch (MissingDependencyException | DuplicateModIDException | MissingModIDException e) {
             System.err.println("ERROR: " + e.getMessage());
-            GdxSdlNatives.showFatalError("模组依赖校验失败", e.getMessage());
+            GdxSdlNatives.showFatalError(io.sts1ios.gdx.L10n.t("Mod dependency check failed"), e.getMessage());
         } catch (Throwable e) {
             e.printStackTrace();
             String msg = e.toString();
@@ -439,7 +439,7 @@ public class Loader
                 msg += "\nCaused by: " + e.getCause().toString();
             }
             if (GdxSdlNatives.areNativesAvailable()) {
-                GdxSdlNatives.showFatalError("ModTheSpire 运行出错", msg);
+                GdxSdlNatives.showFatalError(io.sts1ios.gdx.L10n.t("ModTheSpire error"), msg);
             } else {
                 throw new RuntimeException(msg, e);
             }

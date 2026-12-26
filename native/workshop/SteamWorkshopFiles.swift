@@ -617,11 +617,11 @@ enum SteamWorkshopCommentsParser {
 
             results.append(SteamWorkshopComment(
                 id: commentID,
-                author: author.isEmpty ? "Steam 用户" : author,
+                author: author.isEmpty ? L("Steam user") : author,
                 authorSteamID: authorSteamID,
                 timestamp: timestamp,
                 timeText: timeText,
-                body: body.isEmpty ? "（空白评论或仅含图片/表情）" : body,
+                body: body.isEmpty ? L("(Empty comment, or only images or emoji)") : body,
                 hasAuthorBadge: hasAuthorBadge
             ))
         }
@@ -670,7 +670,7 @@ enum SteamWorkshopCommentsParser {
             text = quoteAuthorRegex.stringByReplacingMatches(
                 in: text,
                 range: NSRange(text.startIndex..., in: text),
-                withTemplate: "「引用 $1」\n"
+                withTemplate: L("[Quote: $1]") + "\n"
             )
         }
         if let brRegex {

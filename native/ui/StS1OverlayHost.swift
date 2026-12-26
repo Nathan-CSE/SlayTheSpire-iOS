@@ -11,9 +11,9 @@ enum StS1RetapAction: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .putDown: return "放下卡牌"
-        case .play: return "自动打出"
-        case .none: return "无动作"
+        case .putDown: return L("Put the card down")
+        case .play: return L("Play it")
+        case .none: return L("Nothing")
         }
     }
 }
@@ -26,9 +26,9 @@ enum StS1ResolutionMode: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .native: return "原生清晰"
-        case .balanced: return "智能均衡 (2x)"
-        case .performance: return "省电流畅 (1.5x)"
+        case .native: return L("Native (sharpest)")
+        case .balanced: return L("Balanced (2x)")
+        case .performance: return L("Battery saver (1.5x)")
         }
     }
 }
@@ -61,6 +61,8 @@ struct StS1TouchConfigJSON: Codable, Equatable {
     // Same idea for the edge opposite the Island, whose rounded corners clip corner UI. nil means 40.
     var cornerInsetPercent: Int?
     var effectiveCornerInsetPercent: Int { min(max(cornerInsetPercent ?? 40, 0), 100) }
+    // App UI language: "system", "en", "zh-Hans", ... nil means "system". Read by native/sts1_l10n.m.
+    var uiLanguage: String?
 }
 
 // MARK: - C Exports from native/sts1_host.m
@@ -98,7 +100,7 @@ public func sts1_swift_set_loading_progress(_ percent: Int32, _ messagePtr: Unsa
 
 @_cdecl("sts1_swift_show_fatal_error")
 public func sts1_swift_show_fatal_error(_ titlePtr: UnsafePointer<CChar>?, _ msgPtr: UnsafePointer<CChar>?) {
-    let title = titlePtr.map { String(cString: $0) } ?? "运行出错"
+    let title = titlePtr.map { String(cString: $0) } ?? L("Something went wrong")
     let msg = msgPtr.map { String(cString: $0) } ?? ""
     DispatchQueue.main.async {
         StS1OverlayHost.shared.showFatalError(title: title, message: msg)
@@ -138,7 +140,7 @@ final class StS1OverlayHost: ObservableObject {
 
     @Published var loadingActive: Bool = true
     @Published var loadingPercent: Int = 5
-    @Published var loadingMessage: String = "正在准备游戏环境..."
+    @Published var loadingMessage: String = L("Preparing the game...")
 
     @Published var fatalTitle: String?
     @Published var fatalMessage: String?
@@ -228,7 +230,7 @@ final class StS1OverlayHost: ObservableObject {
 
     func showFatalError(title: String, message: String) {
         loadingActive = false
-        if fatalTitle != nil && title == "游戏运行异常退出" {
+        if fatalTitle != nil && title == L("The game exited unexpectedly") {
             return
         }
         fatalTitle = title
@@ -461,7 +463,7 @@ private struct StS1OverlayRootView: View {
                 rightClickArmed.toggle()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { rightClickArmed = false }
             } label: {
-                Text("右键")
+                Text(L("RMB"))
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
@@ -529,15 +531,15 @@ private struct StS1OverlayRootView: View {
     private var layoutEditorBanner: some View {
         VStack {
             HStack(spacing: 12) {
-                Text("拖动屏幕上的 ⚙ 按钮和快捷键栏即可调整位置")
+                Text(L("Drag the ⚙ button and the shortcut bar to move them"))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.white)
-                Button("恢复默认") {
+                Button(L("Reset to defaults")) {
                     hud.resetDefaults()
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                Button("完成") {
+                Button(L("Done")) {
                     hud.isEditingLayout = false
                     hud.scheduleAutoHideIfNeeded()
                 }
@@ -560,7 +562,7 @@ private struct StS1OverlayRootView: View {
                 Image(systemName: "flame.fill")
                     .font(.system(size: 46))
                     .foregroundStyle(.orange)
-                Text("杀戮尖塔 · iOS 工坊兼容版")
+                Text(L("Slay the Spire · iOS Workshop edition"))
                     .font(.title2.bold())
                     .foregroundStyle(.white)
                 ProgressView(value: Double(hud.loadingPercent), total: 100.0)
@@ -573,11 +575,11 @@ private struct StS1OverlayRootView: View {
                     .multilineTextAlignment(.center)
                 Spacer()
                 HStack(spacing: 12) {
-                    Button("模组管理 / 排错") {
+                    Button(L("Mods / troubleshooting")) {
                         StS1WorkshopPresenter.present(initialTab: 0)
                     }
                     .buttonStyle(.bordered)
-                    Button("Steam 创意工坊") {
+                    Button(L("Steam Workshop")) {
                         StS1WorkshopPresenter.present(initialTab: 1)
                     }
                     .buttonStyle(.bordered)
@@ -599,12 +601,12 @@ private struct StS1OverlayRootView: View {
                     .font(.subheadline)
                     .foregroundStyle(.primary)
                 HStack {
-                    Button("打开模组管理") {
+                    Button(L("Open mod manager")) {
                         hud.fatalTitle = nil
                         StS1WorkshopPresenter.present(initialTab: 0)
                     }
                     .buttonStyle(.borderedProminent)
-                    Button("查看运行日志") {
+                    Button(L("View log")) {
                         sts1_set_workshop_paused(1)
                         hud.showDiagnostics = true
                     }
@@ -625,10 +627,10 @@ private struct StS1QuickSettingsView: View {
 
     private var thermalLabel: String {
         switch hud.liveThermal {
-        case 0: return "正常"
-        case 1: return "微温"
-        case 2: return "温热(已自动降帧)"
-        default: return "过热(已降频保护)"
+        case 0: return L("Normal")
+        case 1: return L("Warm")
+        case 2: return L("Hot (frame rate lowered)")
+        default: return L("Too hot (throttled)")
         }
     }
 
@@ -641,7 +643,7 @@ private struct StS1QuickSettingsView: View {
                             hud.showQuickMenu = false
                             StS1WorkshopPresenter.present(initialTab: 0)
                         } label: {
-                            Label("模组管理", systemImage: "shippingbox.fill")
+                            Label(L("Mods"), systemImage: "shippingbox.fill")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
@@ -650,7 +652,7 @@ private struct StS1QuickSettingsView: View {
                             hud.showQuickMenu = false
                             StS1WorkshopPresenter.present(initialTab: 1)
                         } label: {
-                            Label("创意工坊", systemImage: "sparkles")
+                            Label(L("Workshop"), systemImage: "sparkles")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
@@ -659,21 +661,38 @@ private struct StS1QuickSettingsView: View {
                             hud.showQuickMenu = false
                             StS1WorkshopPresenter.present(initialTab: 2)
                         } label: {
-                            Label("云存档", systemImage: "icloud.fill")
+                            Label(L("Cloud saves"), systemImage: "icloud.fill")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
                     }
                 } header: {
-                    Text("工坊与存档中心")
+                    Text(L("Mods and saves"))
                 }
 
                 Section {
-                    Toggle("点按抬牌出牌（安卓端同款手势）", isOn: Binding(
+                    Picker(L("Language"), selection: Binding(
+                        get: { hud.config.uiLanguage ?? StS1UILanguage.system },
+                        set: {
+                            StS1UILanguage.apply($0)
+                            hud.config.uiLanguage = $0
+                            hud.saveConfig()
+                        }
+                    )) {
+                        ForEach([StS1UILanguage.system] + StS1UILanguage.available, id: \.self) { code in
+                            Text(StS1UILanguage.displayName(code)).tag(code)
+                        }
+                    }
+                } footer: {
+                    Text(L("Changes the app's own menus right away. The loading screen switches at the next launch. The game's own text has its own language setting in the game's Settings."))
+                }
+
+                Section {
+                    Toggle(L("Tap to lift cards (same gesture as Android)"), isOn: Binding(
                         get: { hud.config.touchLiftEnabled },
                         set: { hud.config.touchLiftEnabled = $0; hud.saveConfig() }
                     ))
-                    Picker("再点已抬起手牌", selection: Binding(
+                    Picker(L("Tapping a lifted card"), selection: Binding(
                         get: { hud.config.retapAction },
                         set: { hud.config.retapAction = $0; hud.saveConfig() }
                     )) {
@@ -681,7 +700,7 @@ private struct StS1QuickSettingsView: View {
                             Text(act.title).tag(act.rawValue)
                         }
                     }
-                    Picker("手牌抬高幅度", selection: Binding(
+                    Picker(L("Lift height"), selection: Binding(
                         get: { hud.config.liftHeightPercent },
                         set: { hud.config.liftHeightPercent = $0; hud.saveConfig() }
                     )) {
@@ -690,22 +709,22 @@ private struct StS1QuickSettingsView: View {
                         }
                     }
                     .pickerStyle(.segmented)
-                    Toggle("双指轻点右键查看详情", isOn: Binding(
+                    Toggle(L("Two-finger tap to inspect (right-click)"), isOn: Binding(
                         get: { hud.config.twoFingerInspect },
                         set: { hud.config.twoFingerInspect = $0; hud.saveConfig() }
                     ))
-                    Toggle("拖牌选目标时隐藏敌人面板", isOn: Binding(
+                    Toggle(L("Hide enemy info pop-ups while aiming a card"), isOn: Binding(
                         get: { hud.config.hideEnemyPanelWhileTargeting },
                         set: { hud.config.hideEnemyPanelWhileTargeting = $0; hud.saveConfig() }
                     ))
                 } header: {
-                    Text("触控与出牌交互")
+                    Text(L("Touch and card play"))
                 } footer: {
-                    Text("开启「点按抬牌」后，轻点手牌即可抬高预览，直接向上拖拽可打出，无需长按划出卡框。")
+                    Text(L("With “Tap to lift cards” on, tap a card to lift and preview it, then drag it up to play. No long press needed."))
                 }
 
-                Section("性能与显示") {
-                    Picker("帧率上限", selection: Binding(
+                Section(L("Performance and display")) {
+                    Picker(L("Frame rate cap"), selection: Binding(
                         get: { hud.config.targetFpsMode },
                         set: { hud.config.targetFpsMode = $0; hud.saveConfig() }
                     )) {
@@ -715,12 +734,12 @@ private struct StS1QuickSettingsView: View {
                     }
                     .pickerStyle(.segmented)
 
-                    Toggle("智能温控省电（高温/低电量自动限帧）", isOn: Binding(
+                    Toggle(L("Thermal guard (caps frame rate when hot or low on battery)"), isOn: Binding(
                         get: { hud.config.autoThermalGuard },
                         set: { hud.config.autoThermalGuard = $0; hud.saveConfig() }
                     ))
 
-                    Picker("渲染清晰度（即时生效）", selection: Binding(
+                    Picker(L("Render resolution (applies instantly)"), selection: Binding(
                         get: { hud.config.renderResolutionMode },
                         set: { hud.config.renderResolutionMode = $0; hud.saveConfig() }
                     )) {
@@ -730,18 +749,18 @@ private struct StS1QuickSettingsView: View {
                     }
 
                     StS1InsetSlider(
-                        title: "Keep clear of Dynamic Island",
+                        title: L("Keep clear of Dynamic Island"),
                         value: hud.config.effectiveSafeAreaPercent,
                         set: { hud.config.safeAreaPercent = $0 },
                         commit: { hud.saveConfig() }
                     )
                     StS1InsetSlider(
-                        title: "Keep clear of rounded corners (other side)",
+                        title: L("Keep clear of rounded corners (other side)"),
                         value: hud.config.effectiveCornerInsetPercent,
                         set: { hud.config.cornerInsetPercent = $0 },
                         commit: { hud.saveConfig() }
                     )
-                    Text("Screen edge settings take effect the next time the app starts.")
+                    Text(L("Screen edge settings take effect the next time the app starts."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
@@ -753,28 +772,28 @@ private struct StS1QuickSettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     if hud.controllerConnected {
-                        Label("已连接硬件手柄（GCController）", systemImage: "gamecontroller.fill")
+                        Label(L("Game controller connected (GCController)"), systemImage: "gamecontroller.fill")
                             .font(.caption)
                             .foregroundStyle(.green)
                     }
                 }
 
-                Section("悬停按钮与调试") {
-                    Toggle("自动隐藏设置齿轮（点击屏幕显示 3 秒）", isOn: Binding(
+                Section(L("Floating buttons and debugging")) {
+                    Toggle(L("Auto-hide the settings gear (tap the screen to show it for 3 s)"), isOn: Binding(
                         get: { hud.config.autoHideGear },
                         set: { hud.config.autoHideGear = $0; hud.saveConfig(); hud.scheduleAutoHideIfNeeded() }
                     ))
-                    Toggle("显示模组快捷键栏（F1 / Tab / Esc / 键盘）", isOn: Binding(
+                    Toggle(L("Show mod shortcut bar (F1 / Tab / Esc / keyboard)"), isOn: Binding(
                         get: { hud.config.showHotkeyBar },
                         set: { hud.config.showHotkeyBar = $0; hud.saveConfig() }
                     ))
                     HStack {
-                        Button("拖动编辑按钮位置") {
+                        Button(L("Move buttons")) {
                             hud.showQuickMenu = false
                             hud.isEditingLayout = true
                         }
                         Spacer()
-                        Button("恢复默认", role: .destructive) {
+                        Button(L("Reset to defaults"), role: .destructive) {
                             hud.resetDefaults()
                         }
                     }
@@ -783,15 +802,15 @@ private struct StS1QuickSettingsView: View {
                         sts1_set_workshop_paused(1)
                         hud.showDiagnostics = true
                     } label: {
-                        Label("查看运行日志与兼容报告", systemImage: "doc.text.magnifyingglass")
+                        Label(L("View log and compat report"), systemImage: "doc.text.magnifyingglass")
                     }
                 }
             }
-            .navigationTitle("快捷设置")
+            .navigationTitle(L("Quick settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("关闭") {
+                    Button(L("Close")) {
                         hud.showQuickMenu = false
                         hud.scheduleAutoHideIfNeeded()
                     }
@@ -825,17 +844,17 @@ struct StS1DiagnosticsView: View {
         if let txt = try? String(contentsOf: url, encoding: .utf8) {
             logText = String(txt.suffix(24000))
         } else {
-            logText = "（暂无 \(name) 内容）"
+            logText = L("(%@ is empty)", name)
         }
     }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("文件", selection: $selectedFile) {
-                    Text("运行日志").tag(0)
-                    Text("AutoCompat 报告").tag(1)
-                    Text("崩溃堆栈").tag(2)
+                Picker(L("File"), selection: $selectedFile) {
+                    Text(L("Log")).tag(0)
+                    Text(L("AutoCompat report")).tag(1)
+                    Text(L("Crash log")).tag(2)
                 }
                 .pickerStyle(.segmented)
                 .padding()
@@ -848,14 +867,14 @@ struct StS1DiagnosticsView: View {
                         .padding()
                 }
             }
-            .navigationTitle("诊断与日志")
+            .navigationTitle(L("Diagnostics and logs"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
+                    Button(L("Close")) { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("复制全部") {
+                    Button(L("Copy all")) {
                         UIPasteboard.general.string = logText
                     }
                 }

@@ -7,6 +7,7 @@
 #import "SVZipArchive.h"
 #import "SVArchiveExtractor.h"
 #import "SVDownloader.h"
+#import "sts1_l10n.h"
 
 #import "workshop/SwiftSteam/lzma_shim.h"
 #import "workshop/SwiftSteam/zstd_edu.h"

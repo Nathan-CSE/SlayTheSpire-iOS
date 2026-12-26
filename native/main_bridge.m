@@ -1,4 +1,5 @@
 #import "sts1_host.h"
+#import "sts1_l10n.h"
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
@@ -216,8 +217,8 @@ static void *sts1_jvm_thread_entry(void *unused) {
             sts1_bridge_log("Missing desktop-1.0.jar in bundle");
             if (sts1_swift_show_fatal_error) {
                 sts1_swift_show_fatal_error(
-                    "缺少游戏本体 desktop-1.0.jar",
-                    "当前安装包为开源壳包，请先在电脑运行 scripts/package_local_ipa.ps1 注入你本地正版《杀戮尖塔》的 desktop-1.0.jar 后再安装。"
+                    sts1_l10n("Game file desktop-1.0.jar is missing"),
+                    sts1_l10n("This is the open-source shell build. On your computer, run scripts/package_local_ipa.sh (macOS) or scripts/package_local_ipa.ps1 (Windows) to add desktop-1.0.jar from your own copy of Slay the Spire, then install the result.")
                 );
             }
             return NULL;
@@ -225,13 +226,13 @@ static void *sts1_jvm_thread_entry(void *unused) {
         if (![fm fileExistsAtPath:runtimeHome] || ![fm fileExistsAtPath:bootJar]) {
             sts1_bridge_log("Missing OpenJDK runtime or sts1-boot.jar");
             if (sts1_swift_show_fatal_error) {
-                sts1_swift_show_fatal_error("运行环境缺失", "安装包缺少 Java runtime 或启动引导器。");
+                sts1_swift_show_fatal_error(sts1_l10n("Runtime missing"), sts1_l10n("The app is missing the Java runtime or the boot loader."));
             }
             return NULL;
         }
 
         if (sts1_swift_set_loading_progress) {
-            sts1_swift_set_loading_progress(15, "正在初始化 OpenJDK Zero 运行时...");
+            sts1_swift_set_loading_progress(15, sts1_l10n("Starting the OpenJDK Zero runtime..."));
         }
 
         setenv("JAVA_HOME", runtimeHome.fileSystemRepresentation, 1);
@@ -258,6 +259,7 @@ static void *sts1_jvm_thread_entry(void *unused) {
             [NSString stringWithFormat:@"-Xmx%ldm", (long)heapMb],
             @"-XX:CompressedClassSpaceSize=128m",
             [@"-Dsts1.ios.bundle=" stringByAppendingString:bundle],
+            [@"-Dsts1.ios.lang=" stringByAppendingString:@(sts1_l10n_language())],
             [@"-Dsts1.ios.documents=" stringByAppendingString:docs],
             [@"-Dsts1.ios.mods=" stringByAppendingString:[docs stringByAppendingPathComponent:@"mods"]],
             [@"-Dsts1.ios.compat_mod=" stringByAppendingString:compatJar],
@@ -305,9 +307,9 @@ static void *sts1_jvm_thread_entry(void *unused) {
 
         if (rc != JNI_OK || !env || !g_jvm) {
             char err[128];
-            snprintf(err, sizeof(err), "JNI_CreateJavaVM 失败 (错误码 %d)", (int)rc);
+            snprintf(err, sizeof(err), sts1_l10n("JNI_CreateJavaVM failed (error %d)"), (int)rc);
             sts1_bridge_log(err);
-            if (sts1_swift_show_fatal_error) sts1_swift_show_fatal_error("JVM 初始化失败", err);
+            if (sts1_swift_show_fatal_error) sts1_swift_show_fatal_error(sts1_l10n("JVM failed to start"), err);
             return NULL;
         }
 
@@ -320,14 +322,14 @@ static void *sts1_jvm_thread_entry(void *unused) {
         }
         sts1_register_all_gdx_natives(env);
         if (sts1_swift_set_loading_progress) {
-            sts1_swift_set_loading_progress(30, "JVM 就绪，正在加载 ModTheSpire 与兼容层...");
+            sts1_swift_set_loading_progress(30, sts1_l10n("JVM ready, loading ModTheSpire and the compat layer..."));
         }
 
         jclass bootCls = (*env)->FindClass(env, "io/sts1ios/boot/StS1BootMain");
         if (!bootCls) {
             if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionDescribe(env); (*env)->ExceptionClear(env); }
             sts1_bridge_log("Cannot find io.sts1ios.boot.StS1BootMain");
-            if (sts1_swift_show_fatal_error) sts1_swift_show_fatal_error("引导类缺失", "找不到 StS1BootMain");
+            if (sts1_swift_show_fatal_error) sts1_swift_show_fatal_error(sts1_l10n("Boot class missing"), sts1_l10n("StS1BootMain not found"));
             atomic_store_explicit(&g_jvm_running, 0, memory_order_release);
             return NULL;
         }
@@ -342,7 +344,7 @@ static void *sts1_jvm_thread_entry(void *unused) {
             jthrowable exc = (*env)->ExceptionOccurred(env);
             (*env)->ExceptionDescribe(env);
             (*env)->ExceptionClear(env);
-            NSString *detail = @"请点击「查看运行日志」或查看 Documents/sts1-ios.log 获取详细堆栈。";
+            NSString *detail = StS1L(@"Tap “View log”, or open Documents/sts1-ios.log, for the full stack trace.");
             if (exc) {
                 NSMutableString *chain = [NSMutableString string];
                 jclass objCls = (*env)->FindClass(env, "java/lang/Object");
@@ -375,13 +377,13 @@ static void *sts1_jvm_thread_entry(void *unused) {
                 if (objCls) (*env)->DeleteLocalRef(env, objCls);
                 if (thrCls) (*env)->DeleteLocalRef(env, thrCls);
                 if (chain.length > 0) {
-                    detail = [NSString stringWithFormat:@"%@\n\n请查看「运行日志」获取完整堆栈。", chain];
+                    detail = [NSString stringWithFormat:StS1L(@"%@\n\nSee the log for the full stack trace."), chain];
                 }
                 (*env)->DeleteLocalRef(env, exc);
             }
             atomic_store_explicit(&g_jvm_exit_code, 1, memory_order_release);
             if (sts1_swift_show_fatal_error) {
-                sts1_swift_show_fatal_error("游戏运行异常退出", detail.UTF8String);
+                sts1_swift_show_fatal_error(sts1_l10n("The game exited unexpectedly"), detail.UTF8String);
             }
         }
         atomic_store_explicit(&g_jvm_running, 0, memory_order_release);

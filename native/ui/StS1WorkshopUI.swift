@@ -110,8 +110,8 @@ struct StS1ModHubRootView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.clockwise.circle.fill")
                         Text(cloudSync.hasPendingRestart
-                             ? "云存档已写入本地，请立即完全退出并重启游戏生效（请勿继续当前对局以免覆盖）。"
-                             : "模组变更已保存，完全退出并重新启动游戏后生效。")
+                             ? L("Cloud saves were written to this device. Fully quit and restart the game now for them to take effect (don't keep playing the current run, or it may overwrite them).")
+                             : L("Mod changes saved. They take effect after you fully quit and restart the game."))
                             .font(.footnote.weight(.medium))
                         Spacer()
                     }
@@ -124,7 +124,7 @@ struct StS1ModHubRootView: View {
                     HStack {
                         Text(banner).font(.footnote)
                         Spacer()
-                        Button("知道了") { modManager.statusBanner = nil }.font(.footnote.bold())
+                        Button(L("Got it")) { modManager.statusBanner = nil }.font(.footnote.bold())
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
@@ -154,11 +154,11 @@ struct StS1ModHubRootView: View {
             .navigationDestination(for: WorkshopRoute.self) { route in
                 switch route {
                 case .browse:
-                    subPage("浏览 Steam 创意工坊") {
+                    subPage(L("Browse Steam Workshop")) {
                         StS1WorkshopBrowseView()
                     }
                 case .details(let item):
-                    subPage("模组详情") {
+                    subPage(L("Mod details")) {
                         StS1WorkshopDetailsView(item: item, openDetails: { next in
                             path.append(.details(next))
                         })
@@ -181,7 +181,7 @@ struct StS1ModHubRootView: View {
     private var headerBar: some View {
         HStack(spacing: 12) {
             Button(action: close) {
-                Label("返回游戏", systemImage: "chevron.left")
+                Label(L("Back to game"), systemImage: "chevron.left")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 10)
                     .frame(minHeight: 40)
@@ -189,10 +189,10 @@ struct StS1ModHubRootView: View {
             }
             .buttonStyle(.plain)
 
-            Picker("视图", selection: $tab) {
-                Text("模组 (\(modManager.mods.count))").tag(HubTab.mods)
-                Text("创意工坊").tag(HubTab.workshop)
-                Text("Steam 云存档").tag(HubTab.cloudSaves)
+            Picker(L("Tab"), selection: $tab) {
+                Text(L("Mods (%@)", modManager.mods.count)).tag(HubTab.mods)
+                Text(L("Workshop")).tag(HubTab.workshop)
+                Text(L("Steam Cloud saves")).tag(HubTab.cloudSaves)
             }
             .pickerStyle(.segmented)
             .frame(maxWidth: 440)
@@ -250,7 +250,7 @@ struct StS1ModHubRootView: View {
                 Button {
                     if !path.isEmpty { path.removeLast() }
                 } label: {
-                    Label("返回", systemImage: "chevron.left")
+                    Label(L("Back"), systemImage: "chevron.left")
                         .padding(.horizontal, 10)
                         .frame(minHeight: 40)
                         .contentShape(Rectangle())
@@ -318,12 +318,12 @@ private struct StS1ModManagerTabView: View {
 
     var body: some View {
         List {
-            Section("自动兼容与创意工坊设置") {
-                Toggle("自动适配老版本模组与 iOS 兼容修复", isOn: Binding(
+            Section(L("Auto-compat and Workshop settings")) {
+                Toggle(L("Auto-adapt older mods and apply iOS fixes"), isOn: Binding(
                     get: { manager.control.autoCompatEnabled },
                     set: { manager.setAutoCompat($0) }
                 ))
-                Toggle("启用 Steam 创意工坊模组挂载", isOn: Binding(
+                Toggle(L("Load Steam Workshop mods"), isOn: Binding(
                     get: { manager.control.workshopEnabled },
                     set: { manager.setWorkshopEnabled($0) }
                 ))
@@ -331,17 +331,17 @@ private struct StS1ModManagerTabView: View {
                     Button {
                         showFileImporter = true
                     } label: {
-                        Label("导入本地模组", systemImage: "folder.badge.plus")
+                        Label(L("Import local mod"), systemImage: "folder.badge.plus")
                     }
                     .buttonStyle(.bordered)
                     Button {
                         manager.clearCompatCache()
                     } label: {
-                        Label("清空兼容缓存", systemImage: "wand.and.stars")
+                        Label(L("Clear compat cache"), systemImage: "wand.and.stars")
                     }
                     Spacer()
                     Button(action: openWorkshop) {
-                        Label("创意工坊", systemImage: "square.stack.3d.up")
+                        Label(L("Workshop"), systemImage: "square.stack.3d.up")
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -361,14 +361,14 @@ private struct StS1ModManagerTabView: View {
                     importError = err.localizedDescription
                 }
             }
-            .alert("导入模组失败", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
-                Button("好", role: .cancel) { importError = nil }
+            .alert(L("Mod import failed"), isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
+                Button(L("OK"), role: .cancel) { importError = nil }
             } message: {
                 Text(importError ?? "")
             }
 
             if !manager.control.quarantined.isEmpty {
-                Section("崩溃哨兵自动隔离（防止启动闪退）") {
+                Section(L("Crash sentinel quarantine (prevents crashes on launch)")) {
                     ForEach(Array(manager.control.quarantined.keys.sorted()), id: \.self) { modId in
                         if let info = manager.control.quarantined[modId] {
                             VStack(alignment: .leading, spacing: 6) {
@@ -377,7 +377,7 @@ private struct StS1ModManagerTabView: View {
                                         .font(.headline)
                                         .foregroundStyle(.red)
                                     Spacer()
-                                    Button("解除隔离") { manager.clearQuarantine(modId) }
+                                    Button(L("Release")) { manager.clearQuarantine(modId) }
                                         .buttonStyle(.bordered)
                                 }
                                 Text(info.reason)
@@ -391,31 +391,31 @@ private struct StS1ModManagerTabView: View {
             }
 
             Section {
-                TextField("搜索模组名称、ID 或工坊 ID", text: $search)
+                TextField(L("Search by mod name, ID or Workshop ID"), text: $search)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 HStack(spacing: 10) {
-                    Text("列表分类")
+                    Text(L("List grouping"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Picker("列表分类", selection: $groupingModeRaw) {
-                        Text("分类显示").tag(ModListGroupingMode.categorized.rawValue)
-                        Text("全部一类").tag(ModListGroupingMode.unified.rawValue)
+                    Picker(L("List grouping"), selection: $groupingModeRaw) {
+                        Text(L("By source")).tag(ModListGroupingMode.categorized.rawValue)
+                        Text(L("All together")).tag(ModListGroupingMode.unified.rawValue)
                     }
                     .pickerStyle(.segmented)
                     .frame(maxWidth: 220)
                 }
             } header: {
-                Text("已安装模组（\(filteredMods.count)） · 游戏版本 \(manager.report.gameVersion)")
+                Text(L("Installed mods (%@) · game version %@", filteredMods.count, manager.report.gameVersion))
             }
 
             if groupingMode == .categorized {
-                Section("工坊 Mod（\(workshopMods.count)）") {
+                Section(L("Workshop mods (%@)", workshopMods.count)) {
                     if workshopMods.isEmpty {
                         Text(search.isEmpty
-                             ? "暂未检测到 Steam 创意工坊 Mod。可在「Steam 创意工坊」标签页订阅下载。"
-                             : "没有匹配的工坊 Mod。")
+                             ? L("No Steam Workshop mods found yet. Subscribe to and download them in the Workshop tab.")
+                             : L("No matching Workshop mods."))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     } else {
@@ -425,11 +425,11 @@ private struct StS1ModManagerTabView: View {
                     }
                 }
 
-                Section("非工坊 Mod（\(nonWorkshopMods.count)）") {
+                Section(L("Non-Workshop mods (%@)", nonWorkshopMods.count)) {
                     if nonWorkshopMods.isEmpty {
                         Text(search.isEmpty
-                             ? "暂未检测到非工坊 / 手动导入的 Mod。"
-                             : "没有匹配的非工坊 Mod。")
+                             ? L("No non-Workshop (manually imported) mods found yet.")
+                             : L("No matching non-Workshop mods."))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     } else {
@@ -439,11 +439,11 @@ private struct StS1ModManagerTabView: View {
                     }
                 }
             } else {
-                Section("全部模组（\(filteredMods.count)）") {
+                Section(L("All mods (%@)", filteredMods.count)) {
                     if filteredMods.isEmpty {
                         Text(manager.mods.isEmpty
-                             ? "暂未检测到模组。你可以从 Steam 创意工坊下载，或把解压后的模组放进 Documents/mods。"
-                             : "没有匹配的模组。")
+                             ? L("No mods found yet. Download them from the Steam Workshop, or put unzipped mods in Documents/mods.")
+                             : L("No matching mods."))
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(filteredMods) { mod in
@@ -474,7 +474,7 @@ private struct StS1ModManagerTabView: View {
                     HStack(spacing: 6) {
                         Text(mod.name).font(.body.weight(.semibold))
                         sourceBadge(
-                            mod.isRecognizedWorkshop ? "工坊 Mod" : "非工坊 Mod",
+                            mod.isRecognizedWorkshop ? L("Workshop mod") : L("Non-Workshop mod"),
                             color: mod.isRecognizedWorkshop ? .blue : .gray
                         )
                         if let diag {
@@ -484,11 +484,11 @@ private struct StS1ModManagerTabView: View {
                     HStack(spacing: 8) {
                         Text(mod.id).font(.caption2.monospaced()).foregroundStyle(.secondary)
                         if let wid = mod.workshopID {
-                            Text("工坊 ID: \(wid)")
+                            Text(L("Workshop ID: %@", wid))
                                 .font(.caption2.monospaced().weight(.medium))
                                 .foregroundStyle(.cyan)
                         } else {
-                            Text("工坊 ID: 未知")
+                            Text(L("Workshop ID: unknown"))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -498,11 +498,11 @@ private struct StS1ModManagerTabView: View {
                             Text("v\(mod.version)").font(.caption2).foregroundStyle(.secondary)
                         }
                         if !mod.minGameVersion.isEmpty {
-                            Text("要求游戏 \(mod.minGameVersion)").font(.caption2).foregroundStyle(.secondary)
+                            Text(L("Requires game %@", mod.minGameVersion)).font(.caption2).foregroundStyle(.secondary)
                         }
                         if mod.hasJar { Text("JAR").font(.caption2.bold()).foregroundStyle(.teal) }
                         if !mod.dependencies.isEmpty {
-                            Text("依赖: \(mod.dependencies.joined(separator: ", "))")
+                            Text(L("Dependencies: %@", mod.dependencies.joined(separator: ", ")))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -532,9 +532,9 @@ private struct StS1ModManagerTabView: View {
                         HStack(spacing: 10) {
                             Button {
                                 UIPasteboard.general.string = String(wid)
-                                manager.statusBanner = "已复制工坊 ID：\(wid)"
+                                manager.statusBanner = L("Copied Workshop ID: %@", wid)
                             } label: {
-                                Label("复制工坊 ID (\(wid))", systemImage: "doc.on.doc")
+                                Label(L("Copy Workshop ID (%@)", wid), systemImage: "doc.on.doc")
                                     .font(.caption)
                             }
                             .buttonStyle(.bordered)
@@ -542,7 +542,7 @@ private struct StS1ModManagerTabView: View {
                             Button {
                                 openWorkshopItem(wid, mod.name)
                             } label: {
-                                Label("在工坊中查看", systemImage: "arrow.up.right.square")
+                                Label(L("View in Workshop"), systemImage: "arrow.up.right.square")
                                     .font(.caption)
                             }
                             .buttonStyle(.bordered)
@@ -550,7 +550,7 @@ private struct StS1ModManagerTabView: View {
                         }
                     }
                     if !mod.author.isEmpty {
-                        Text("作者：\(mod.author)").font(.caption).foregroundStyle(.secondary)
+                        Text(L("Author: %@", mod.author)).font(.caption).foregroundStyle(.secondary)
                     }
                     if !mod.description.isEmpty {
                         Text(mod.description).font(.caption).foregroundStyle(.secondary).lineLimit(4)
@@ -591,13 +591,13 @@ private struct StS1ModManagerTabView: View {
     private func statusBadge(_ status: String) -> some View {
         let (label, color): (String, Color) = {
             switch status {
-            case "loaded": return ("正常", .green)
-            case "adapted": return ("已自动适配", .teal)
-            case "warning": return ("兼容提醒", .orange)
-            case "quarantined": return ("已崩溃隔离", .red)
-            case "failed": return ("加载失败", .red)
-            case "disabled": return ("已关闭", .gray)
-            default: return ("待启动检测", .secondary)
+            case "loaded": return (L("Loaded"), .green)
+            case "adapted": return (L("Auto-adapted"), .teal)
+            case "warning": return (L("Compat warning"), .orange)
+            case "quarantined": return (L("Quarantined after crash"), .red)
+            case "failed": return (L("Failed to load"), .red)
+            case "disabled": return (L("Disabled"), .gray)
+            default: return (L("Checked at next launch"), .secondary)
             }
         }()
         return sourceBadge(label, color: color)
@@ -675,29 +675,29 @@ private struct StS1WorkshopTabView: View {
             Section {
                 if steam.signedIn {
                     if let name = SteamSignIn.accountName {
-                        LabeledContent("Steam 账号", value: name)
+                        LabeledContent(L("Steam account"), value: name)
                     }
                     if steam.checkingLicense {
                         HStack(spacing: 10) {
                             ProgressView()
-                            Text("正在向 Steam 验证《杀戮尖塔》正版许可…")
+                            Text(L("Checking your Slay the Spire licence with Steam…"))
                         }
                     } else if steam.workshopReady {
-                        Label("已验证《杀戮尖塔》正版许可", systemImage: "checkmark.seal.fill")
+                        Label(L("Slay the Spire licence verified"), systemImage: "checkmark.seal.fill")
                             .foregroundStyle(.green)
                     } else {
-                        Button("验证《杀戮尖塔》正版许可") {
+                        Button(L("Verify Slay the Spire licence")) {
                             Task { await steam.authorizeSlayTheSpire1() }
                         }
                     }
-                    Button("退出 Steam 登录", role: .destructive) {
+                    Button(L("Sign out of Steam"), role: .destructive) {
                         SteamSignInModel.shared.signOut()
                     }
                 } else {
                     Button {
                         showSignIn = true
                     } label: {
-                        Label("登录 Steam 账号", systemImage: "person.badge.key.fill")
+                        Label(L("Sign in to Steam"), systemImage: "person.badge.key.fill")
                     }
                 }
                 if let err = steam.licenseError {
@@ -706,19 +706,19 @@ private struct StS1WorkshopTabView: View {
                         .foregroundStyle(.orange)
                 }
             } header: {
-                Text("正版账号验证")
+                Text(L("Licence check"))
             } footer: {
-                Text("仅拥有《杀戮尖塔》（AppID 646570）正版许可的 Steam 账号可浏览、订阅并下载创意工坊模组。")
+                Text(L("Only Steam accounts that own Slay the Spire (AppID 646570) can browse, subscribe to and download Workshop mods."))
             }
 
             if steam.workshopReady {
-                Section("创意工坊") {
+                Section(L("Workshop")) {
                     NavigationLink(value: WorkshopRoute.browse) {
-                        Label("浏览与搜索创意工坊（支持按模组 ID 搜索）", systemImage: "magnifyingglass")
+                        Label(L("Browse and search the Workshop (by mod ID too)"), systemImage: "magnifyingglass")
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 8) {
-                            TextField("输入工坊 ID 或粘贴工坊链接直达", text: $quickIDInput)
+                            TextField(L("Enter a Workshop ID or paste a Workshop link"), text: $quickIDInput)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .submitLabel(.search)
@@ -726,7 +726,7 @@ private struct StS1WorkshopTabView: View {
                             if lookingUpID {
                                 ProgressView()
                             } else {
-                                Button("按 ID 查找") {
+                                Button(L("Find by ID")) {
                                     Task { await submitQuickIDLookup() }
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -744,12 +744,12 @@ private struct StS1WorkshopTabView: View {
                         Button {
                             workshop.downloadAll()
                         } label: {
-                            Label("一键下载/更新全部订阅（\(pending.count) 项）", systemImage: "arrow.down.circle.fill")
+                            Label(L("Download/update all subscriptions (%@)", pending.count), systemImage: "arrow.down.circle.fill")
                         }
                     }
                     if let url = URL(string: "https://steamcommunity.com/app/646570/workshop/") {
                         Link(destination: url) {
-                            Label("在 Safari 中打开创意工坊", systemImage: "safari")
+                            Label(L("Open Workshop in Safari"), systemImage: "safari")
                         }
                     }
                 }
@@ -758,11 +758,11 @@ private struct StS1WorkshopTabView: View {
                     if workshop.loading && workshop.subscribed == nil {
                         HStack(spacing: 10) {
                             ProgressView()
-                            Text("正在读取订阅列表…")
+                            Text(L("Loading subscriptions…"))
                         }
                     } else if let subscribed = workshop.subscribed {
                         if subscribed.isEmpty {
-                            Text("暂无已订阅模组，点击上方「浏览与搜索创意工坊」添加。")
+                            Text(L("No subscribed mods yet. Tap “Browse and search the Workshop” above to add some."))
                                 .foregroundStyle(.secondary)
                         } else {
                             ForEach(subscribed) { item in
@@ -771,11 +771,11 @@ private struct StS1WorkshopTabView: View {
                         }
                     }
                 } header: {
-                    Text(workshop.subscribed.map { "已订阅模组（\($0.count)）" } ?? "已订阅模组")
+                    Text(workshop.subscribed.map { L("Subscribed mods (%@)", $0.count) } ?? L("Subscribed mods"))
                 }
 
                 if !workshop.unsubscribedInstalled.isEmpty {
-                    Section("本地已保留但未订阅") {
+                    Section(L("Kept on device, not subscribed")) {
                         ForEach(workshop.unsubscribedInstalled) { item in
                             workshopRow(item, subscribed: false)
                         }
@@ -795,11 +795,11 @@ private struct StS1WorkshopTabView: View {
         .sheet(isPresented: $showSignIn) {
             SteamSignInView()
         }
-        .alert("Steam 创意工坊", isPresented: Binding(
+        .alert(L("Steam Workshop"), isPresented: Binding(
             get: { workshop.error != nil },
             set: { if !$0 { workshop.error = nil } }
         )) {
-            Button("好", role: .cancel) { workshop.error = nil }
+            Button(L("OK"), role: .cancel) { workshop.error = nil }
         } message: {
             Text(workshop.error ?? "")
         }
@@ -813,42 +813,42 @@ private struct StS1WorkshopTabView: View {
         }
         .swipeActions(edge: .trailing) {
             if subscribed {
-                Button("取消订阅并删除", role: .destructive) {
+                Button(L("Unsubscribe and delete"), role: .destructive) {
                     Task { await workshop.unsubscribe(item, remove: true) }
                 }
             } else if onDisk {
-                Button("删除文件", role: .destructive) {
+                Button(L("Delete files"), role: .destructive) {
                     Task { await workshop.remove(item) }
                 }
             }
         }
         .swipeActions(edge: .leading) {
             if job == nil, item.downloadable, !onDisk || workshop.record.needsUpdate(item) {
-                Button(onDisk ? "更新" : "下载") { workshop.download(item) }
+                Button(onDisk ? L("Update") : L("Download")) { workshop.download(item) }
                     .tint(.accentColor)
             }
         }
         .contextMenu {
             if job == nil, item.downloadable {
                 Button { workshop.download(item) } label: {
-                    Label(onDisk ? (workshop.record.needsUpdate(item) ? "更新" : "重新下载") : "下载", systemImage: "arrow.down.circle")
+                    Label(onDisk ? (workshop.record.needsUpdate(item) ? L("Update") : L("Download again")) : L("Download"), systemImage: "arrow.down.circle")
                 }
             }
             if job != nil {
-                Button { workshop.cancel(item.id) } label: { Label("停止下载", systemImage: "stop.circle") }
+                Button { workshop.cancel(item.id) } label: { Label(L("Stop download"), systemImage: "stop.circle") }
             }
             if subscribed {
                 Button(role: .destructive) {
                     Task { await workshop.unsubscribe(item, remove: true) }
-                } label: { Label("取消订阅并删除", systemImage: "minus.circle") }
+                } label: { Label(L("Unsubscribe and delete"), systemImage: "minus.circle") }
             } else {
                 Button {
                     Task { await workshop.subscribe(item) }
-                } label: { Label("重新订阅", systemImage: "plus.circle") }
+                } label: { Label(L("Subscribe again"), systemImage: "plus.circle") }
                 if onDisk {
                     Button(role: .destructive) {
                         Task { await workshop.remove(item) }
-                    } label: { Label("删除本地文件", systemImage: "trash") }
+                    } label: { Label(L("Delete local files"), systemImage: "trash") }
                 }
             }
         }
@@ -857,7 +857,7 @@ private struct StS1WorkshopTabView: View {
     private func submitQuickIDLookup() async {
         guard !lookingUpID else { return }
         guard let wid = StS1WorkshopModel.extractWorkshopIDQuery(quickIDInput) else {
-            quickIDError = "请输入 6~14 位纯数字工坊 ID（如 3737335127），或粘贴含 ?id= 的 Steam 工坊链接。"
+            quickIDError = L("Enter a 6–14 digit Workshop ID (e.g. 3737335127), or paste a Steam Workshop link containing ?id=.")
             return
         }
         lookingUpID = true
@@ -869,9 +869,9 @@ private struct StS1WorkshopTabView: View {
                 quickIDInput = ""
                 openDetails(item)
             case .wrongApp(let appID, let title):
-                quickIDError = "工坊 ID \(wid)（「\(title)」）属于其他游戏（AppID \(appID)），不是《杀戮尖塔》模组。"
+                quickIDError = L("Workshop ID %@ (“%@”) belongs to another game (AppID %@), not Slay the Spire.", wid, title, appID)
             case .notFound:
-                quickIDError = "未找到工坊 ID 为 \(wid) 的模组（可能已被删除、设为私密或 ID 输入有误）。"
+                quickIDError = L("No mod found with Workshop ID %@ (it may have been deleted or made private, or the ID is wrong).", wid)
             }
         } catch is CancellationError {
         } catch {
@@ -890,12 +890,16 @@ private func formatCompactCount(_ value: Int) -> String {
     if value < 10_000 {
         return "\(value)"
     }
-    let wan = Double(value) / 10_000.0
-    if wan >= 100 {
-        return "\(Int(wan.rounded()))万"
+    // Chinese counts in 万 (10,000); other languages use K and M.
+    let (unit, suffix): (Double, String) = StS1UILanguage.isChinese
+        ? (10_000, "万")
+        : (value >= 1_000_000 ? (1_000_000, "M") : (1_000, "K"))
+    let scaled = Double(value) / unit
+    if scaled >= 100 {
+        return "\(Int(scaled.rounded()))\(suffix)"
     }
-    let formatted = String(format: "%.1f", wan)
-    return (formatted.hasSuffix(".0") ? String(formatted.dropLast(2)) : formatted) + "万"
+    let formatted = String(format: "%.1f", scaled)
+    return (formatted.hasSuffix(".0") ? String(formatted.dropLast(2)) : formatted) + suffix
 }
 
 private enum WorkshopDateFormatters {
@@ -944,16 +948,16 @@ private struct StS1WorkshopItemRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(.body).lineLimit(2)
                 HStack(spacing: 8) {
-                    Text("工坊 ID: \(item.id)")
+                    Text(L("Workshop ID: %@", item.id))
                         .font(.caption2.monospaced())
                         .foregroundStyle(.secondary)
                     if let comments = item.publicCommentCount {
-                        Label("\(formatCompactCount(comments)) 评论", systemImage: "bubble.left")
+                        Label(L("%@ comments", formatCompactCount(comments)), systemImage: "bubble.left")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                     if item.hasHighNegativeRatio {
-                        Label("差评较多", systemImage: "exclamationmark.triangle.fill")
+                        Label(L("Mostly negative reviews"), systemImage: "exclamationmark.triangle.fill")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.orange)
                     }
@@ -989,13 +993,13 @@ private struct StS1WorkshopItemStatus: View {
     var body: some View {
         switch workshop.jobs[item.id] {
         case .queued:
-            Text("排队等待下载…").font(.caption).foregroundStyle(.secondary)
+            Text(L("Queued for download…")).font(.caption).foregroundStyle(.secondary)
         case .active(let progress):
             VStack(alignment: .leading, spacing: 2) {
                 ProgressView(value: progress.fraction)
                 Text(progress.totalBytes > 0
                      ? "\(Int(progress.fraction * 100))% · \(formatBytes(progress.totalBytes))"
-                     : "准备下载中…")
+                     : L("Preparing download…"))
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         case .failed(let message):
@@ -1008,32 +1012,32 @@ private struct StS1WorkshopItemStatus: View {
     @ViewBuilder
     private var statusLine: some View {
         if item.isCollection {
-            Text("合集：请点开查看合集内的单个模组").font(.caption).foregroundStyle(.secondary)
+            Text(L("Collection: open it to see the mods inside")).font(.caption).foregroundStyle(.secondary)
         } else if item.banned {
-            Text("已被 Steam 下架").font(.caption).foregroundStyle(.orange)
+            Text(L("Removed from Steam")).font(.caption).foregroundStyle(.orange)
         } else if !item.isContent {
-            Text("非模组内容").font(.caption).foregroundStyle(.secondary)
+            Text(L("Not a mod")).font(.caption).foregroundStyle(.secondary)
         } else if workshop.isSubscribed(item) && workshop.isOnDisk(item) {
             let size = workshop.record.entries[item.id]?.size ?? 0
             let needsUpd = workshop.record.needsUpdate(item)
             let suffix = size > 0 ? " · \(formatBytes(size))" : ""
             Label(
-                needsUpd ? "已订阅 · 已安装\(suffix) · 有更新" : "已订阅 · 已安装\(suffix)",
+                needsUpd ? L("Subscribed · installed%@ · update available", suffix) : L("Subscribed · installed%@", suffix),
                 systemImage: "checkmark.circle.fill"
             )
             .font(.caption.weight(.medium))
             .foregroundStyle(needsUpd ? .orange : .green)
         } else if workshop.isSubscribed(item) {
             let suffix = item.fileSize > 0 ? " · \(formatBytes(item.fileSize))" : ""
-            Label("已订阅 · 待下载\(suffix)", systemImage: "checkmark.circle.fill")
+            Label(L("Subscribed · not downloaded%@", suffix), systemImage: "checkmark.circle.fill")
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.green)
         } else if workshop.isOnDisk(item) {
             let size = workshop.record.entries[item.id]?.size ?? 0
             let suffix = size > 0 ? " · \(formatBytes(size))" : ""
-            Text("本地已保留（未订阅）\(suffix)").font(.caption).foregroundStyle(.secondary)
+            Text(L("Kept on device (not subscribed)%@", suffix)).font(.caption).foregroundStyle(.secondary)
         } else {
-            Text(item.fileSize > 0 ? "未订阅 · \(formatBytes(item.fileSize))" : "未订阅")
+            Text(item.fileSize > 0 ? L("Not subscribed · %@", formatBytes(item.fileSize)) : L("Not subscribed"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -1070,8 +1074,8 @@ private struct StS1WorkshopBrowseView: View {
 
     private var searchPlaceholder: String {
         searchMode == .exactID
-            ? "输入工坊数字 ID（如 3737335127）或粘贴工坊链接"
-            : "搜索模组名称、工坊 ID 或工坊链接"
+            ? L("Enter a numeric Workshop ID (e.g. 3737335127) or paste a Workshop link")
+            : L("Search by mod name, Workshop ID or Workshop link")
     }
 
     var body: some View {
@@ -1086,17 +1090,17 @@ private struct StS1WorkshopBrowseView: View {
                             .focused($searchFocused)
                             .submitLabel(.search)
                             .onSubmit(submitSearch)
-                        Button(searchMode == .exactID ? "按 ID 查找" : "搜索", action: submitSearch)
+                        Button(searchMode == .exactID ? L("Find by ID") : L("Search"), action: submitSearch)
                             .buttonStyle(.borderedProminent)
                             .disabled(search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                     HStack(spacing: 10) {
-                        Text("搜索方式")
+                        Text(L("Search by"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Picker("搜索方式", selection: $searchMode) {
-                            Text("名称 / 智能").tag(WorkshopBrowseSearchMode.smart)
-                            Text("按模组 ID").tag(WorkshopBrowseSearchMode.exactID)
+                        Picker(L("Search by"), selection: $searchMode) {
+                            Text(L("Name / smart")).tag(WorkshopBrowseSearchMode.smart)
+                            Text(L("Mod ID")).tag(WorkshopBrowseSearchMode.exactID)
                         }
                         .pickerStyle(.segmented)
                         .frame(maxWidth: 230)
@@ -1104,18 +1108,18 @@ private struct StS1WorkshopBrowseView: View {
                     }
                 }
                 HStack {
-                    Picker("排序", selection: $order) {
-                        Text("本周热门").tag(SteamWorkshopRequests.Order.trend)
-                        Text("订阅最多").tag(SteamWorkshopRequests.Order.subscribed)
-                        Text("最新发布").tag(SteamWorkshopRequests.Order.recent)
+                    Picker(L("Sort"), selection: $order) {
+                        Text(L("Trending this week")).tag(SteamWorkshopRequests.Order.trend)
+                        Text(L("Most subscribed")).tag(SteamWorkshopRequests.Order.subscribed)
+                        Text(L("Newest")).tag(SteamWorkshopRequests.Order.recent)
                         if order == .search {
-                            Text("搜索结果").tag(SteamWorkshopRequests.Order.search)
+                            Text(L("Search results")).tag(SteamWorkshopRequests.Order.search)
                         }
                     }
                     Spacer()
-                    Picker("列数", selection: $columns) {
-                        Text("双列").tag(2)
-                        Text("三列").tag(3)
+                    Picker(L("Columns"), selection: $columns) {
+                        Text(L("2 columns")).tag(2)
+                        Text(L("3 columns")).tag(3)
                     }
                     .pickerStyle(.segmented)
                     .frame(maxWidth: 160)
@@ -1128,7 +1132,7 @@ private struct StS1WorkshopBrowseView: View {
                             .foregroundStyle(.cyan)
                         Spacer()
                         if canFallbackToKeyword {
-                            Button("改按名称搜索") {
+                            Button(L("Search by name instead")) {
                                 forceKeywordSearch = true
                                 searchMode = .smart
                             }
@@ -1159,7 +1163,7 @@ private struct StS1WorkshopBrowseView: View {
                                             .foregroundStyle(.secondary)
                                     }
                                     if item.hasHighNegativeRatio {
-                                        Label("差评多", systemImage: "exclamationmark.triangle.fill")
+                                        Label(L("Many negative reviews"), systemImage: "exclamationmark.triangle.fill")
                                             .foregroundStyle(.orange)
                                     }
                                 }
@@ -1170,13 +1174,13 @@ private struct StS1WorkshopBrowseView: View {
                                     .foregroundStyle(.tertiary)
                                     .lineLimit(1)
                                 if workshop.isSubscribed(item) && workshop.isOnDisk(item) {
-                                    Label("已订阅 · 已安装", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                                    Label(L("Subscribed · installed"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                                 } else if workshop.isSubscribed(item) {
-                                    Label("已订阅", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                                    Label(L("Subscribed"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                                 } else if workshop.isOnDisk(item) {
-                                    Label("本地已保留", systemImage: "internaldrive").foregroundStyle(.secondary)
+                                    Label(L("Kept on device"), systemImage: "internaldrive").foregroundStyle(.secondary)
                                 } else {
-                                    Label(item.isCollection ? "合集" : "查看详情", systemImage: item.isCollection ? "square.stack" : "chevron.right")
+                                    Label(item.isCollection ? L("Collection") : L("View details"), systemImage: item.isCollection ? "square.stack" : "chevron.right")
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -1195,10 +1199,10 @@ private struct StS1WorkshopBrowseView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(failure).font(.footnote).foregroundStyle(.orange)
                         HStack(spacing: 10) {
-                            Button("重试") { Task { await load(reset: page == 0) } }
+                            Button(L("Retry")) { Task { await load(reset: page == 0) } }
                                 .buttonStyle(.bordered)
                             if canFallbackToKeyword {
-                                Button("改按名称关键词搜索") {
+                                Button(L("Search by name keywords instead")) {
                                     forceKeywordSearch = true
                                     searchMode = .smart
                                 }
@@ -1207,14 +1211,14 @@ private struct StS1WorkshopBrowseView: View {
                         }
                     }
                 } else if items.count < total {
-                    Button("加载更多") { Task { await load(reset: false) } }
+                    Button(L("Load more")) { Task { await load(reset: false) } }
                         .buttonStyle(.bordered)
                         .frame(maxWidth: .infinity)
                 } else if items.isEmpty && page > 0 {
-                    Text("没有找到相关模组。").foregroundStyle(.secondary)
+                    Text(L("No mods found.")).foregroundStyle(.secondary)
                 }
                 if total > 0 {
-                    Text("已显示 \(items.count) / \(total)").font(.caption).foregroundStyle(.secondary)
+                    Text(L("Showing %@ / %@", items.count, total)).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .padding()
@@ -1264,7 +1268,7 @@ private struct StS1WorkshopBrowseView: View {
                 let shouldLookupByID = (searchMode == .exactID) || (!forceKeywordSearch && parsedID != nil)
                 if shouldLookupByID {
                     guard let wid = parsedID else {
-                        failure = "请输入有效的工坊数字 ID（6~14 位，如 3737335127）或包含 ?id= 的 Steam 工坊链接。"
+                        failure = L("Enter a valid numeric Workshop ID (6–14 digits, e.g. 3737335127) or a Steam Workshop link containing ?id=.")
                         canFallbackToKeyword = false
                         page = 1
                         return
@@ -1277,17 +1281,17 @@ private struct StS1WorkshopBrowseView: View {
                     case .found(let found):
                         items = [found]
                         total = 1
-                        idLookupBanner = "已按工坊 ID \(wid) 精准查找到模组"
+                        idLookupBanner = L("Found the mod with Workshop ID %@", wid)
                         canFallbackToKeyword = (searchMode == .smart)
                     case .wrongApp(let appID, let title):
                         items = []
                         total = 0
-                        failure = "工坊 ID \(wid)（「\(title)」）属于其他游戏（AppID \(appID)），并非《杀戮尖塔》（646570）模组。"
+                        failure = L("Workshop ID %@ (“%@”) belongs to another game (AppID %@), not Slay the Spire (646570).", wid, title, appID)
                         canFallbackToKeyword = false
                     case .notFound:
                         items = []
                         total = 0
-                        failure = "未找到工坊 ID 为 \(wid) 的模组（可能已被作者删除、设为私密或 ID 输入有误）。"
+                        failure = L("No mod found with Workshop ID %@ (the author may have deleted it or made it private, or the ID is wrong).", wid)
                         canFallbackToKeyword = (searchMode == .smart)
                     }
                     return
@@ -1385,7 +1389,7 @@ private struct StS1WorkshopDependencyRow: View {
                         .foregroundStyle(.primary)
                         .lineLimit(2)
                     if isIndirect {
-                        Text("间接前置")
+                        Text(L("Indirect dependency"))
                             .font(.caption2.weight(.semibold))
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
@@ -1394,7 +1398,7 @@ private struct StS1WorkshopDependencyRow: View {
                     }
                 }
                 HStack(spacing: 8) {
-                    Text("工坊 ID: \(item.id)")
+                    Text(L("Workshop ID: %@", item.id))
                         .font(.caption2.monospaced())
                         .foregroundStyle(.secondary)
                     if let comments = item.publicCommentCount {
@@ -1406,13 +1410,13 @@ private struct StS1WorkshopDependencyRow: View {
                 if case .active(let progress) = workshop.jobs[item.id] {
                     ProgressView(value: progress.fraction)
                     Text(progress.totalBytes > 0
-                         ? "下载中 \(Int(progress.fraction * 100))% · \(formatBytes(progress.totalBytes))"
-                         : "准备下载中…")
+                         ? L("Downloading %@%% · %@", Int(progress.fraction * 100), formatBytes(progress.totalBytes))
+                         : L("Preparing download…"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 } else if case .queued = workshop.jobs[item.id] {
-                    Text("已加入下载队列…")
+                    Text(L("Added to download queue…"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 } else if case .failed(let msg) = workshop.jobs[item.id] {
@@ -1442,16 +1446,16 @@ private struct StS1WorkshopDependencyRow: View {
                 .frame(minWidth: 64)
         } else if isSubscribed && isOnDisk && !needsUpdate {
             VStack(alignment: .trailing, spacing: 2) {
-                StS1WorkshopSubscribedBadge(text: "已订阅", color: .green)
-                Text("已安装")
+                StS1WorkshopSubscribedBadge(text: L("Subscribed"), color: .green)
+                Text(L("Installed"))
                     .font(.caption2)
                     .foregroundStyle(.green)
             }
         } else if isSubscribed {
             VStack(alignment: .trailing, spacing: 4) {
-                StS1WorkshopSubscribedBadge(text: "已订阅", color: .green)
+                StS1WorkshopSubscribedBadge(text: L("Subscribed"), color: .green)
                 if item.downloadable {
-                    Button(needsUpdate ? "更新" : "下载") {
+                    Button(needsUpdate ? L("Update") : L("Download")) {
                         workshop.download(item)
                     }
                     .font(.caption.weight(.semibold))
@@ -1463,17 +1467,17 @@ private struct StS1WorkshopDependencyRow: View {
             Button {
                 Task { await workshop.subscribe(item) }
             } label: {
-                Label("安装前置", systemImage: "plus.circle.fill")
+                Label(L("Install dependency"), systemImage: "plus.circle.fill")
                     .font(.caption.weight(.semibold))
             }
             .buttonStyle(.borderedProminent)
             .disabled(!steam.workshopReady)
         } else if item.banned {
-            Text("已下架")
+            Text(L("Removed"))
                 .font(.caption2)
                 .foregroundStyle(.orange)
         } else {
-            Text("不可下载")
+            Text(L("Not downloadable"))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -1504,12 +1508,12 @@ private struct StS1RequiredItemsSheet: View {
             VStack(spacing: 0) {
                 List {
                     Section {
-                        Text("「\(mainItem.title)」需要以下前置模组才能正常运行。已订阅的前置会显示绿色已订阅标记，未安装的可在此直接订阅并下载。")
+                        Text(L("“%@” needs the mods below to work. Subscribed ones show a green Subscribed badge; you can subscribe to and download the rest here.", mainItem.title))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
 
-                    Section("所需前置物品（\(resolvedDeps.orderedIDs.count)）") {
+                    Section(L("Required items (%@)", resolvedDeps.orderedIDs.count)) {
                         ForEach(resolvedDeps.orderedIDs, id: \.self) { id in
                             if let dep = resolvedDeps.items[id] {
                                 StS1WorkshopDependencyRow(
@@ -1519,13 +1523,13 @@ private struct StS1RequiredItemsSheet: View {
                                 )
                             } else {
                                 HStack {
-                                    Text("工坊项目 \(id)")
+                                    Text(L("Workshop item %@", id))
                                         .font(.subheadline)
                                     Spacer()
                                     if workshop.isSubscribedID(id) {
-                                        StS1WorkshopSubscribedBadge(text: "已订阅", color: .green)
+                                        StS1WorkshopSubscribedBadge(text: L("Subscribed"), color: .green)
                                     } else if let url = SteamWorkshopItem(id: id).storeURL {
-                                        Link("查看", destination: url)
+                                        Link(L("View"), destination: url)
                                             .font(.caption)
                                     }
                                 }
@@ -1541,8 +1545,8 @@ private struct StS1RequiredItemsSheet: View {
                     } label: {
                         Label(
                             missingDepItems.isEmpty
-                                ? "订阅并下载「\(mainItem.title)」"
-                                : "一键订阅并安装全部（含 \(missingDepItems.count) 个前置）",
+                                ? L("Subscribe and download “%@”", mainItem.title)
+                                : L("Subscribe and install all (including %@ dependencies)", missingDepItems.count),
                             systemImage: "arrow.down.circle.fill"
                         )
                         .frame(maxWidth: .infinity)
@@ -1551,7 +1555,7 @@ private struct StS1RequiredItemsSheet: View {
                     .disabled(!steam.workshopReady)
 
                     HStack(spacing: 12) {
-                        Button("仅订阅当前模组") {
+                        Button(L("Subscribe to this mod only")) {
                             dismiss()
                             onSubscribeOnlyMain()
                         }
@@ -1559,7 +1563,7 @@ private struct StS1RequiredItemsSheet: View {
                         .frame(maxWidth: .infinity)
                         .disabled(!steam.workshopReady)
 
-                        Button("取消", role: .cancel) {
+                        Button(L("Cancel"), role: .cancel) {
                             dismiss()
                         }
                         .buttonStyle(.bordered)
@@ -1569,7 +1573,7 @@ private struct StS1RequiredItemsSheet: View {
                 .padding(.vertical, 10)
                 .background(.bar)
             }
-            .navigationTitle("需要额外的前置物品")
+            .navigationTitle(L("Additional required items"))
             .navigationBarTitleDisplayMode(.inline)
         }
         .preferredColorScheme(.dark)
@@ -1632,14 +1636,14 @@ private struct StS1WorkshopDetailsView: View {
                         .frame(maxWidth: .infinity)
                     Text(current.title).font(.title3.weight(.semibold))
                     HStack(spacing: 8) {
-                        Text("工坊 ID: \(current.id)")
+                        Text(L("Workshop ID: %@", current.id))
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
                         Button {
                             UIPasteboard.general.string = String(current.id)
                             copiedID = true
                         } label: {
-                            Label(copiedID ? "已复制" : "复制 ID", systemImage: copiedID ? "checkmark" : "doc.on.doc")
+                            Label(copiedID ? L("Copied") : L("Copy ID"), systemImage: copiedID ? "checkmark" : "doc.on.doc")
                                 .font(.caption2)
                         }
                         .buttonStyle(.bordered)
@@ -1653,16 +1657,16 @@ private struct StS1WorkshopDetailsView: View {
                                 }
                             } label: {
                                 if let count = effectiveCommentCount {
-                                    Label("\(count) 条评论", systemImage: "bubble.left.and.bubble.right")
+                                    Label(L("%@ comments", count), systemImage: "bubble.left.and.bubble.right")
                                         .foregroundStyle(.cyan)
                                 } else {
-                                    Label("查看评论", systemImage: "bubble.left")
+                                    Label(L("View comments"), systemImage: "bubble.left")
                                         .foregroundStyle(.cyan)
                                 }
                             }
                             .buttonStyle(.plain)
                             if current.subscriptions > 0 {
-                                Label("\(formatCompactCount(Int(current.subscriptions))) 订阅", systemImage: "person.2")
+                                Label(L("%@ subscribers", formatCompactCount(Int(current.subscriptions))), systemImage: "person.2")
                                     .foregroundStyle(.secondary)
                             }
                             if current.totalVotes > 0 {
@@ -1679,10 +1683,10 @@ private struct StS1WorkshopDetailsView: View {
                     if createdText != nil || updatedText != nil {
                         HStack(spacing: 12) {
                             if let createdText {
-                                Label("发布 \(createdText)", systemImage: "calendar")
+                                Label(L("Published %@", createdText), systemImage: "calendar")
                             }
                             if let updatedText {
-                                Label("更新 \(updatedText)", systemImage: "clock.arrow.circlepath")
+                                Label(L("Updated %@", updatedText), systemImage: "clock.arrow.circlepath")
                             }
                         }
                         .font(.caption2)
@@ -1694,15 +1698,15 @@ private struct StS1WorkshopDetailsView: View {
                 if current.banned {
                     Label(
                         current.banReason.isEmpty
-                            ? "此模组已被 Steam 封禁或下架，请勿安装来源不明的替代包。"
-                            : "此模组已被 Steam 封禁/下架：\(current.banReason)",
+                            ? L("Steam has banned or removed this mod. Don't install replacement packages from unknown sources.")
+                            : L("Steam has banned or removed this mod: %@", current.banReason),
                         systemImage: "exclamationmark.octagon.fill"
                     )
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.red)
                 } else if current.hasHighNegativeRatio {
                     Label(
-                        "此模组差评比例较高（踩 \(current.votesDown) / 赞 \(current.votesUp)），订阅前请务必查看下方评论区，谨防盗传或投毒模组。",
+                        L("This mod has a high share of negative votes (%@ down / %@ up). Read the comments below before subscribing, and watch out for reuploads or malicious mods.", current.votesDown, current.votesUp),
                         systemImage: "exclamationmark.triangle.fill"
                     )
                     .font(.caption.weight(.medium))
@@ -1722,8 +1726,8 @@ private struct StS1WorkshopDetailsView: View {
                         } label: {
                             Label(
                                 (!current.isCollection && !missingDeps.isEmpty)
-                                    ? "订阅并下载（含 \(missingDeps.count) 项前置）"
-                                    : "订阅并下载",
+                                    ? L("Subscribe and download (including %@ dependencies)", missingDeps.count)
+                                    : L("Subscribe and download"),
                                 systemImage: "plus.circle.fill"
                             )
                         }
@@ -1732,11 +1736,11 @@ private struct StS1WorkshopDetailsView: View {
 
                         if !current.isCollection && !resolvedDeps.orderedIDs.isEmpty {
                             if missingDeps.isEmpty {
-                                Label("全部 \(resolvedDeps.orderedIDs.count) 个前置依赖已订阅并安装", systemImage: "checkmark.circle.fill")
+                                Label(L("All %@ dependencies are subscribed and installed", resolvedDeps.orderedIDs.count), systemImage: "checkmark.circle.fill")
                                     .font(.caption)
                                     .foregroundStyle(.green)
                             } else {
-                                Label("需要 \(resolvedDeps.orderedIDs.count) 个前置依赖（尚有 \(missingDeps.count) 项未安装，点击订阅将引导安装）", systemImage: "puzzlepiece.extension.fill")
+                                Label(L("Needs %@ dependencies (%@ not installed yet; subscribing walks you through installing them)", resolvedDeps.orderedIDs.count, missingDeps.count), systemImage: "puzzlepiece.extension.fill")
                                     .font(.caption)
                                     .foregroundStyle(.orange)
                             }
@@ -1745,12 +1749,12 @@ private struct StS1WorkshopDetailsView: View {
                         StS1WorkshopItemStatus(item: current)
                         HStack(spacing: 12) {
                             if workshop.jobs[current.id] == nil && (!workshop.isOnDisk(current) || workshop.record.needsUpdate(current)) {
-                                Button(workshop.isOnDisk(current) ? "更新" : "下载") {
+                                Button(workshop.isOnDisk(current) ? L("Update") : L("Download")) {
                                     workshop.download(current)
                                 }
                                 .buttonStyle(.borderedProminent)
                             }
-                            Button("取消订阅并删除", role: .destructive) {
+                            Button(L("Unsubscribe and delete"), role: .destructive) {
                                 Task { await workshop.unsubscribe(current, remove: true) }
                             }
                             .buttonStyle(.bordered)
@@ -1762,7 +1766,7 @@ private struct StS1WorkshopDetailsView: View {
                 if !desc.isEmpty {
                     Text(desc).font(.callout).textSelection(.enabled)
                 }
-                if loading { ProgressView("正在读取详情与前置依赖…") }
+                if loading { ProgressView(L("Loading details and dependencies…")) }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(.orange) }
             }
 
@@ -1801,14 +1805,14 @@ private struct StS1WorkshopDetailsView: View {
                             HStack {
                                 if let url = SteamWorkshopItem(id: id).storeURL {
                                     Link(destination: url) {
-                                        Label("工坊项目 \(id)", systemImage: "arrow.up.right.square")
+                                        Label(L("Workshop item %@", id), systemImage: "arrow.up.right.square")
                                     }
                                 } else {
-                                    Text("工坊项目 \(id)")
+                                    Text(L("Workshop item %@", id))
                                 }
                                 Spacer()
                                 if workshop.isSubscribedID(id) {
-                                    StS1WorkshopSubscribedBadge(text: "已订阅", color: .green)
+                                    StS1WorkshopSubscribedBadge(text: L("Subscribed"), color: .green)
                                 }
                             }
                         }
@@ -1820,14 +1824,14 @@ private struct StS1WorkshopDetailsView: View {
 
             Section {
                 HStack(spacing: 8) {
-                    Text("直连读取创意工坊公开评论，可对照辨别盗传、投毒与版本问题")
+                    Text(L("Public Workshop comments, loaded directly: useful for spotting reuploads, malicious mods and version problems"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button {
                         commentsReloadToken += 1
                     } label: {
-                        Label("刷新", systemImage: "arrow.clockwise")
+                        Label(L("Refresh"), systemImage: "arrow.clockwise")
                             .font(.caption)
                     }
                     .buttonStyle(.bordered)
@@ -1838,7 +1842,7 @@ private struct StS1WorkshopDetailsView: View {
                 if (commentsLoading || !detailsSettled) && comments.isEmpty {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text("正在读取创意工坊评论…")
+                        Text(L("Loading Workshop comments…"))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -1849,13 +1853,13 @@ private struct StS1WorkshopDetailsView: View {
                             .font(.caption)
                             .foregroundStyle(.orange)
                         HStack(spacing: 10) {
-                            Button("重试加载评论") {
+                            Button(L("Retry loading comments")) {
                                 commentsReloadToken += 1
                             }
                             .buttonStyle(.bordered)
                             if let cURL = current.commentsURL {
                                 Link(destination: cURL) {
-                                    Label("在 Safari 查看评论", systemImage: "safari")
+                                    Label(L("View comments in Safari"), systemImage: "safari")
                                         .font(.caption)
                                 }
                                 .buttonStyle(.bordered)
@@ -1866,18 +1870,18 @@ private struct StS1WorkshopDetailsView: View {
                 } else if comments.isEmpty && commentsLoadedOnce {
                     if let count = effectiveCommentCount, count > 0 {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Steam 显示共有 \(count) 条评论，但当前未能读取到公开评论内容（可能需要登录网页端查看）。")
+                            Text(L("Steam shows %@ comments, but they couldn't be loaded (you may need to sign in on the web to see them).", count))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             if let cURL = current.commentsURL {
                                 Link(destination: cURL) {
-                                    Label("在 Safari 打开评论区", systemImage: "safari")
+                                    Label(L("Open comments in Safari"), systemImage: "safari")
                                         .font(.caption)
                                 }
                             }
                         }
                     } else {
-                        Text("暂无公开评论。")
+                        Text(L("No public comments yet."))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -1896,7 +1900,7 @@ private struct StS1WorkshopDetailsView: View {
                                 } else {
                                     Image(systemName: "text.bubble")
                                 }
-                                Text("加载更多评论（已显示 \(comments.count) / \(effectiveCommentCount ?? comments.count)）")
+                                Text(L("Load more comments (showing %@ / %@)", comments.count, effectiveCommentCount ?? comments.count))
                                     .font(.subheadline)
                             }
                             .frame(maxWidth: .infinity)
@@ -1911,7 +1915,7 @@ private struct StS1WorkshopDetailsView: View {
                                 .font(.caption)
                                 .foregroundStyle(.orange)
                             Spacer()
-                            Button("重试") {
+                            Button(L("Retry")) {
                                 Task { await loadComments(reset: false) }
                             }
                             .font(.caption)
@@ -1924,13 +1928,13 @@ private struct StS1WorkshopDetailsView: View {
             }
 
                 if let url = current.storeURL {
-                    Section("链接") {
+                    Section(L("Links")) {
                         Link(destination: url) {
-                            Label("在 Safari 查看 Steam 创意工坊原页", systemImage: "safari")
+                            Label(L("View the Workshop page in Safari"), systemImage: "safari")
                         }
                         if let cURL = current.commentsURL {
                             Link(destination: cURL) {
-                                Label("在 Safari 查看完整评论区", systemImage: "bubble.left.and.bubble.right")
+                                Label(L("View all comments in Safari"), systemImage: "bubble.left.and.bubble.right")
                             }
                         }
                     }
@@ -1979,7 +1983,7 @@ private struct StS1WorkshopDetailsView: View {
                     .foregroundStyle(isAuthor ? .green : .primary)
                     .lineLimit(1)
                 if isAuthor {
-                    Text("作者")
+                    Text(L("Author"))
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1)
@@ -2005,30 +2009,30 @@ private struct StS1WorkshopDetailsView: View {
 
     private var commentsSectionHeader: String {
         if let count = effectiveCommentCount {
-            return "创意工坊评论（\(count) 条）"
+            return L("Workshop comments (%@)", count)
         }
-        return "创意工坊评论"
+        return L("Workshop comments")
     }
 
     private var dependencySectionHeader: String {
         let total = resolvedDeps.orderedIDs.count
         if current.isCollection {
-            return "合集内容（\(total)）"
+            return L("Collection contents (%@)", total)
         }
         if missingDeps.isEmpty {
-            return "前置依赖模组（\(total) · 已全部订阅并安装）"
+            return L("Dependencies (%@ · all subscribed and installed)", total)
         }
-        return "前置依赖模组（\(total) · 待安装 \(missingDeps.count) 项）"
+        return L("Dependencies (%@ · %@ to install)", total, missingDeps.count)
     }
 
     private var batchDependencyButtonTitle: String {
         if current.isCollection {
-            return "一键订阅并安装合集未安装项（\(missingDeps.count) 项）"
+            return L("Subscribe and install the collection's missing items (%@)", missingDeps.count)
         }
         if unsubscribedDeps.isEmpty {
-            return "一键下载全部已订阅前置（\(missingDeps.count) 项）"
+            return L("Download all subscribed dependencies (%@)", missingDeps.count)
         }
-        return "一键订阅并安装全部缺失前置（\(missingDeps.count) 项）"
+        return L("Subscribe and install all missing dependencies (%@)", missingDeps.count)
     }
 
     private func loadDetails() async {
@@ -2132,15 +2136,15 @@ private struct StS1CloudSyncTabView: View {
                 syncControlsSection
                 if !coreFiles.isEmpty || !historyFiles.isEmpty {
                     saveCategorySection(
-                        title: "游戏存档与配置 (preferences / saves)",
+                        title: L("Game saves and settings (preferences / saves)"),
                         core: coreFiles,
                         history: historyFiles,
                         expandHistory: $showHistory
                     )
                 }
                 if !cloud.loading && scopedEntries.isEmpty {
-                    Section("存档比对") {
-                        Text("当前范围下未检测到本地或 Steam 云端存档。进入游戏新建存档或点击右上角刷新后即可查看。")
+                    Section(L("Save comparison")) {
+                        Text(L("No local or Steam Cloud saves found in this scope. Start a save in the game, or tap refresh at the top right."))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -2164,28 +2168,28 @@ private struct StS1CloudSyncTabView: View {
         .sheet(isPresented: $showSignIn) {
             SteamSignInView()
         }
-        .alert("从 Steam 云端拉取存档？", isPresented: $confirmPull) {
-            Button("取消", role: .cancel) {}
-            Button("自动备份并拉取", role: .destructive) {
+        .alert(L("Pull saves from Steam Cloud?"), isPresented: $confirmPull) {
+            Button(L("Cancel"), role: .cancel) {}
+            Button(L("Back up and pull"), role: .destructive) {
                 cloud.pullFromCloud(scope: scope)
             }
         } message: {
-            Text("将使用 PC Steam 云存档覆盖本地「\(scope.title)」中的差异文件。操作前会自动把当前手机存档备份到本地，拉取完成后请完全退出并重启游戏。")
+            Text(L("Files in “%@” that differ will be overwritten with your PC's Steam Cloud saves. Your current phone saves are backed up first. Fully quit and restart the game after pulling.", scope.title))
         }
-        .alert("上传本地存档到 Steam 云端？", isPresented: $confirmPush) {
-            Button("取消", role: .cancel) {}
-            Button("确认上传") {
+        .alert(L("Upload local saves to Steam Cloud?"), isPresented: $confirmPush) {
+            Button(L("Cancel"), role: .cancel) {}
+            Button(L("Upload")) {
                 cloud.pushToCloud(scope: scope)
             }
         } message: {
-            Text("将把手机本地「\(scope.title)」中的变更文件上传到 Steam 官方云存档（AppID 646570），PC Steam 启动时会自动同步（已自动排除桌面显示配置 info.displayconfig）。")
+            Text(L("Changed files in “%@” on this phone will be uploaded to Steam Cloud (AppID 646570), and Steam on your PC syncs them at launch. The desktop display config info.displayconfig is left out.", scope.title))
         }
-        .alert("恢复本地存档备份？", isPresented: Binding(
+        .alert(L("Restore local save backup?"), isPresented: Binding(
             get: { backupToRestore != nil },
             set: { if !$0 { backupToRestore = nil } }
         )) {
-            Button("取消", role: .cancel) { backupToRestore = nil }
-            Button("确认恢复", role: .destructive) {
+            Button(L("Cancel"), role: .cancel) { backupToRestore = nil }
+            Button(L("Restore"), role: .destructive) {
                 if let snap = backupToRestore {
                     backupToRestore = nil
                     cloud.restoreBackup(snap)
@@ -2193,14 +2197,14 @@ private struct StS1CloudSyncTabView: View {
             }
         } message: {
             if let snap = backupToRestore {
-                Text("将把本地存档回滚到 \(WorkshopDateFormatters.comment.string(from: snap.createdAt)) 的备份（共 \(snap.fileCount) 个文件）。当前状态也会先自动备份一份。")
+                Text(L("Local saves will be rolled back to the backup from %@ (%@ files). The current state is backed up first.", WorkshopDateFormatters.comment.string(from: snap.createdAt), snap.fileCount))
             }
         }
-        .alert("Steam 云存档", isPresented: Binding(
+        .alert(L("Steam Cloud saves"), isPresented: Binding(
             get: { cloud.error != nil },
             set: { if !$0 { cloud.error = nil } }
         )) {
-            Button("好", role: .cancel) { cloud.error = nil }
+            Button(L("OK"), role: .cancel) { cloud.error = nil }
         } message: {
             Text(cloud.error ?? "")
         }
@@ -2210,11 +2214,11 @@ private struct StS1CloudSyncTabView: View {
         Section {
             if steam.signedIn {
                 HStack {
-                    Label(SteamSignIn.accountName ?? "Steam 账号", systemImage: "icloud.fill")
+                    Label(SteamSignIn.accountName ?? L("Steam account"), systemImage: "icloud.fill")
                         .font(.body.weight(.semibold))
                     Spacer()
                     if cloud.changeNumber > 0 {
-                        Text("变更号 #\(cloud.changeNumber)")
+                        Text(L("Change #%@", cloud.changeNumber))
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
                     }
@@ -2222,20 +2226,20 @@ private struct StS1CloudSyncTabView: View {
                 if steam.checkingLicense {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text("正在验证《杀戮尖塔》正版许可…")
+                        Text(L("Verifying Slay the Spire licence…"))
                     }
                 } else if steam.workshopReady {
-                    Label("已连接官方 Steam 云存档（AppID 646570）", systemImage: "checkmark.seal.fill")
+                    Label(L("Connected to Steam Cloud (AppID 646570)"), systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)
                     if let quota = cloud.quota, quota.maxNumBytes > 0 {
                         let ratio = min(Double(quota.existingBytes) / Double(max(quota.maxNumBytes, 1)), 1.0)
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text("云空间配额：\(formatBytes(quota.existingBytes)) / \(formatBytes(quota.maxNumBytes))")
+                                Text(L("Cloud quota: %@ / %@", formatBytes(quota.existingBytes), formatBytes(quota.maxNumBytes)))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 Spacer()
-                                Text("\(quota.existingFiles) / \(quota.maxNumFiles) 个文件")
+                                Text(L("%@ / %@ files", quota.existingFiles, quota.maxNumFiles))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -2244,7 +2248,7 @@ private struct StS1CloudSyncTabView: View {
                         }
                     }
                 } else {
-                    Button("验证《杀戮尖塔》正版许可") {
+                    Button(L("Verify Slay the Spire licence")) {
                         Task {
                             await steam.authorizeSlayTheSpire1()
                             if steam.workshopReady {
@@ -2253,14 +2257,14 @@ private struct StS1CloudSyncTabView: View {
                         }
                     }
                 }
-                Button("退出 Steam 登录", role: .destructive) {
+                Button(L("Sign out of Steam"), role: .destructive) {
                     SteamSignInModel.shared.signOut()
                 }
             } else {
                 Button {
                     showSignIn = true
                 } label: {
-                    Label("登录 Steam 账号以启用云存档同步", systemImage: "person.badge.key.fill")
+                    Label(L("Sign in to Steam to sync cloud saves"), systemImage: "person.badge.key.fill")
                 }
             }
 
@@ -2270,9 +2274,9 @@ private struct StS1CloudSyncTabView: View {
                     .foregroundStyle(.orange)
             }
         } header: {
-            Text("Steam 云存档连接")
+            Text(L("Steam Cloud connection"))
         } footer: {
-            Text("与 PC Steam / Steam Deck 官方云存档（AppID 646570）互通：原版存档与模组存档（modded/）独立同步；PC 端仅在使用模组启动时才会上传 modded/。画质 settings.save 与第三方模组私有目录 mod_data/ 保持各设备独立，不参与云同步。")
+            Text(L("Shares Steam Cloud saves (AppID 646570) with Steam on PC and Steam Deck. Unmodded and modded (modded/) saves sync separately, and a PC only uploads modded/ when launched with mods. Graphics settings (settings.save) and mods' private folder mod_data/ stay on each device and aren't synced."))
         }
     }
 
@@ -2284,11 +2288,11 @@ private struct StS1CloudSyncTabView: View {
 
         return Section {
             HStack(spacing: 10) {
-                Text("同步范围")
+                Text(L("Sync scope"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Picker("同步范围", selection: $scope) {
+                Picker(L("Sync scope"), selection: $scope) {
                     ForEach(CloudSyncScope.allCases) { item in
                         Text(item.title).tag(item)
                     }
@@ -2301,18 +2305,18 @@ private struct StS1CloudSyncTabView: View {
             if cloud.loading && cloud.entries.isEmpty {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text("正在拉取 Steam 云存档目录并校验本地 SHA-1…")
+                    Text(L("Fetching the Steam Cloud file list and checking local SHA-1s…"))
                         .font(.callout)
                 }
             } else {
                 HStack(spacing: 12) {
-                    statChip("已同步 \(syncedCount)", color: .green)
-                    if downCount > 0 { statChip("待下载 \(downCount)", color: .cyan) }
-                    if upCount > 0 { statChip("待上传 \(upCount)", color: .orange) }
-                    if conflictCount > 0 { statChip("时间相近 \(conflictCount)", color: .yellow) }
+                    statChip(L("Synced %@", syncedCount), color: .green)
+                    if downCount > 0 { statChip(L("To download %@", downCount), color: .cyan) }
+                    if upCount > 0 { statChip(L("To upload %@", upCount), color: .orange) }
+                    if conflictCount > 0 { statChip(L("Close timestamps %@", conflictCount), color: .yellow) }
                     Spacer()
                     if let refreshed = cloud.lastRefreshedAt {
-                        Text("比对于 \(WorkshopDateFormatters.comment.string(from: refreshed))")
+                        Text(L("Compared at %@", WorkshopDateFormatters.comment.string(from: refreshed)))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -2322,11 +2326,11 @@ private struct StS1CloudSyncTabView: View {
             if cloud.syncing {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(cloud.progressLabel.isEmpty ? "正在同步…" : cloud.progressLabel)
+                        Text(cloud.progressLabel.isEmpty ? L("Syncing…") : cloud.progressLabel)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button("取消", role: .destructive) {
+                        Button(L("Cancel"), role: .destructive) {
                             cloud.cancelActiveOperation()
                         }
                         .font(.caption.bold())
@@ -2346,7 +2350,7 @@ private struct StS1CloudSyncTabView: View {
                 Button {
                     cloud.syncSmart(scope: scope)
                 } label: {
-                    Label("智能双向同步", systemImage: "arrow.triangle.2.circlepath")
+                    Label(L("Smart two-way sync"), systemImage: "arrow.triangle.2.circlepath")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(cloud.isBusy)
@@ -2354,7 +2358,7 @@ private struct StS1CloudSyncTabView: View {
                 Button {
                     confirmPull = true
                 } label: {
-                    Label("从云端拉取", systemImage: "icloud.and.arrow.down")
+                    Label(L("Pull from cloud"), systemImage: "icloud.and.arrow.down")
                 }
                 .buttonStyle(.bordered)
                 .disabled(cloud.isBusy)
@@ -2362,16 +2366,16 @@ private struct StS1CloudSyncTabView: View {
                 Button {
                     confirmPush = true
                 } label: {
-                    Label("上传到云端", systemImage: "icloud.and.arrow.up")
+                    Label(L("Upload to cloud"), systemImage: "icloud.and.arrow.up")
                 }
                 .buttonStyle(.bordered)
                 .disabled(cloud.isBusy)
             }
 
         } header: {
-            Text("同步操作")
+            Text(L("Sync actions"))
         } footer: {
-            Text("「智能双向同步」自动按最新修改时间合并双向改动（不会误删文件）；覆盖本地前会自动创建本地备份。上传前建议先在游戏里退回主菜单保存。")
+            Text(L("“Smart two-way sync” merges changes in both directions by latest modified time (it never deletes files), and backs up local saves before overwriting them. Before uploading, go back to the game's main menu so it saves."))
         }
     }
 
@@ -2381,7 +2385,7 @@ private struct StS1CloudSyncTabView: View {
         history: [CloudFileEntry],
         expandHistory: Binding<Bool>
     ) -> some View {
-        Section("\(title)（\(core.count + history.count) 项）") {
+        Section(L("%@ (%@ items)", title, core.count + history.count)) {
             ForEach(core) { entry in
                 cloudFileRow(entry)
             }
@@ -2400,15 +2404,15 @@ private struct StS1CloudSyncTabView: View {
                         Image(systemName: "clock.arrow.circlepath")
                             .foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("历史战绩记录（\(history.count) 场）")
+                            Text(L("Run history (%@ runs)", history.count))
                                 .font(.subheadline.weight(.medium))
-                            Text("本地 \(localHist) 场 · 云端 \(cloudHist) 场" + (pendingHist > 0 ? " · 待同步 \(pendingHist) 场" : " · 全部已同步"))
+                            Text(L("%@ local · %@ in cloud", localHist, cloudHist) + (pendingHist > 0 ? L(" · %@ to sync", pendingHist) : L(" · all synced")))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
                         statusBadge(
-                            pendingHist == 0 ? "已同步" : "待同步 \(pendingHist)",
+                            pendingHist == 0 ? L("Synced") : L("To sync %@", pendingHist),
                             color: pendingHist == 0 ? .green : .cyan
                         )
                     }
@@ -2430,21 +2434,21 @@ private struct StS1CloudSyncTabView: View {
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 if let local = entry.local {
-                    Label("本地：\(formatCloudTimestamp(local.modifiedAt)) · \(formatBytes(local.size))", systemImage: "iphone")
+                    Label(L("Local: %@ · %@", formatCloudTimestamp(local.modifiedAt), formatBytes(local.size)), systemImage: "iphone")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 } else {
-                    Label("本地：无", systemImage: "iphone")
+                    Label(L("Local: none"), systemImage: "iphone")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
                 if let remote = entry.cloud {
                     let hostNote = remote.machineName.isEmpty ? "" : " · \(remote.machineName)"
-                    Label("云端：\(formatCloudTimestamp(remote.timestamp)) · \(formatBytes(UInt64(remote.rawFileSize)))\(hostNote)", systemImage: "icloud")
+                    Label(L("Cloud: %@ · %@%@", formatCloudTimestamp(remote.timestamp), formatBytes(UInt64(remote.rawFileSize)), hostNote), systemImage: "icloud")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 } else {
-                    Label("云端：无", systemImage: "icloud")
+                    Label(L("Cloud: none"), systemImage: "icloud")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
@@ -2460,12 +2464,12 @@ private struct StS1CloudSyncTabView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(WorkshopDateFormatters.comment.string(from: snap.createdAt))
                             .font(.subheadline.weight(.medium))
-                        Text("\(snap.fileCount) 个存档文件 · \(formatBytes(snap.totalBytes))")
+                        Text(L("%@ save files · %@", snap.fileCount, formatBytes(snap.totalBytes)))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("恢复此备份") {
+                    Button(L("Restore this backup")) {
                         backupToRestore = snap
                     }
                     .buttonStyle(.bordered)
@@ -2473,9 +2477,9 @@ private struct StS1CloudSyncTabView: View {
                 }
             }
         } header: {
-            Text("本地自动安全备份（共 \(cloud.backups.count) 份）")
+            Text(L("Automatic local backups (%@)", cloud.backups.count))
         } footer: {
-            Text("每次从 Steam 云端覆盖本地存档前都会自动留存快照（最多保留 8 份），可随时一键回滚。")
+            Text(L("A snapshot is kept every time Steam Cloud overwrites local saves (up to 8), so you can roll back at any time."))
         }
     }
 

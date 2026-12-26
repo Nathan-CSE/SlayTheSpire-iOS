@@ -57,7 +57,7 @@ public final class StS1BootMain {
     }
 
     public static void main(String[] args) throws Throwable {
-        GdxSdlNatives.setLoadingProgress(35, "正在检查模组安全哨兵与自动兼容...");
+        GdxSdlNatives.setLoadingProgress(35, io.sts1ios.gdx.L10n.t("Checking the mod crash sentinel and auto-compat..."));
 
         File docsDir = ModControlStore.resolveDocumentsDir();
         File modsDir = new File(System.getProperty("sts1.ios.mods", new File(docsDir, "mods").getAbsolutePath()));
@@ -98,7 +98,7 @@ public final class StS1BootMain {
         for (DiscoveredJar jar : discovered) {
             idx++;
             int pct = 35 + (int) Math.round((idx * 15.0) / total);
-            GdxSdlNatives.setLoadingProgress(pct, "正在体检模组 (" + idx + "/" + discovered.size() + "): " + jar.name);
+            GdxSdlNatives.setLoadingProgress(pct, io.sts1ios.gdx.L10n.t("Checking mods (%@/%@): %@", idx, discovered.size(), jar.name));
 
             ModControlStore.ModCompatEntryJSON diag = new ModControlStore.ModCompatEntryJSON();
             diag.id = jar.id;
@@ -110,14 +110,14 @@ public final class StS1BootMain {
 
             if (!control.workshopEnabled && jar.isWorkshop) {
                 diag.status = "disabled";
-                diag.summary = "创意工坊挂载已关闭";
+                diag.summary = io.sts1ios.gdx.L10n.t("Workshop mod loading is off");
                 report.mods.put(jar.id, diag);
                 continue;
             }
             if (store.isModDisabledOrQuarantined(control, jar.id)) {
                 boolean isQ = control.quarantined != null && control.quarantined.containsKey(jar.id);
                 diag.status = isQ ? "quarantined" : "disabled";
-                diag.summary = isQ ? control.quarantined.get(jar.id).reason : "已在模组管理中关闭";
+                diag.summary = isQ ? control.quarantined.get(jar.id).reason : io.sts1ios.gdx.L10n.t("Disabled in the mod manager");
                 report.mods.put(jar.id, diag);
                 continue;
             }
@@ -131,18 +131,18 @@ public final class StS1BootMain {
                     diag.warnings.addAll(rw.warnings);
                     diag.status = diag.rewrites > 0 ? "adapted" : "loaded";
                     diag.summary = diag.rewrites > 0
-                        ? ("已自动应用 " + diag.rewrites + " 项 iOS 兼容适配")
-                        : (rw.cacheHit ? "已加载（命中兼容缓存）" : "兼容检测通过");
+                        ? io.sts1ios.gdx.L10n.t("Applied %@ iOS compatibility fixes", diag.rewrites)
+                        : (rw.cacheHit ? io.sts1ios.gdx.L10n.t("Loaded (from compat cache)") : io.sts1ios.gdx.L10n.t("Compat check passed"));
                 } catch (Throwable t) {
                     jar.effectiveFile = jar.rawFile;
                     diag.status = "warning";
-                    diag.warnings.add("自动重写跳过: " + t.getMessage());
-                    diag.summary = "按原包加载";
+                    diag.warnings.add(io.sts1ios.gdx.L10n.t("Auto-rewrite skipped: %@", t.getMessage()));
+                    diag.summary = io.sts1ios.gdx.L10n.t("Loaded unchanged");
                 }
             } else {
                 jar.effectiveFile = jar.rawFile;
                 diag.status = "loaded";
-                diag.summary = "AutoCompat 已关闭，按原包加载";
+                diag.summary = io.sts1ios.gdx.L10n.t("AutoCompat is off; loaded unchanged");
             }
 
             report.mods.put(jar.id, diag);
@@ -173,7 +173,7 @@ public final class StS1BootMain {
         }
 
         sentinel.markPhase(activeModIds.size() > 1 ? activeModIds.get(activeModIds.size() - 1) : "", "modthespire_boot");
-        GdxSdlNatives.setLoadingProgress(55, "正在通过 ModTheSpire 加载引擎...");
+        GdxSdlNatives.setLoadingProgress(55, io.sts1ios.gdx.L10n.t("Loading the engine through ModTheSpire..."));
         GdxSdlNatives.log("Launching ModTheSpire with mods=[" + modsCsv + "] desktopJar=" + desktopJarPath);
 
         try {
@@ -184,7 +184,7 @@ public final class StS1BootMain {
         } catch (Throwable t) {
             Throwable cause = t.getCause() != null ? t.getCause() : t;
             cause.printStackTrace();
-            GdxSdlNatives.showFatalError("ModTheSpire 启动失败", formatThrowableChain(cause));
+            GdxSdlNatives.showFatalError(io.sts1ios.gdx.L10n.t("ModTheSpire failed to start"), formatThrowableChain(cause));
             throw cause;
         }
     }

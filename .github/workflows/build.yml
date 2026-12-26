@@ -25,6 +25,8 @@ jobs:
         with:
           path: java/libs/cache
           key: maven-jars-${{ hashFiles('scripts/build_java.py') }}
+      - name: Check UI translations
+        run: python3 scripts/check_l10n.py
       - name: Compile Java modules and run StS1TestSuite
         run: python3 scripts/build_java.py --test
       - name: Upload built Java artifacts

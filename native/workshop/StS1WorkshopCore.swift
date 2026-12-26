@@ -36,12 +36,12 @@ enum StS1Workshop {
         let rootPath = root.standardizedFileURL.path
         var candidate = path.standardizedFileURL
         guard candidate.path.hasPrefix(rootPath + "/") else {
-            throw Failure("无效的创意工坊文件路径。")
+            throw Failure(L("Invalid Workshop file path."))
         }
         let fm = FileManager.default
         while candidate.path != rootPath {
             if (try? fm.destinationOfSymbolicLink(atPath: candidate.path)) != nil {
-                throw Failure("创意工坊目录包含非预期软链接，请恢复为普通目录后重试。")
+                throw Failure(L("The Workshop folder contains an unexpected symlink. Replace it with a normal folder and try again."))
             }
             candidate.deleteLastPathComponent()
         }
@@ -82,7 +82,7 @@ enum StS1Workshop {
 
     static func publish(_ staging: URL, to folder: URL) throws {
         guard modFolder(in: staging) != nil else {
-            throw Failure("此工坊物品缺少有效的《杀戮尖塔》模组文件（.jar / ModTheSpire.json）。")
+            throw Failure(L("This Workshop item has no valid Slay the Spire mod files (.jar / ModTheSpire.json)."))
         }
         let fm = FileManager.default
         try fm.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -318,7 +318,7 @@ final class StS1SteamAccount: ObservableObject {
 
     private func mapWorkshopError(_ error: Error) -> Error {
         if SteamSignIn.isSessionInvalidated(error) {
-            let msg = "Steam 登录状态已失效，请重新登录。"
+            let msg = L("Your Steam sign-in has expired. Sign in again.")
             invalidateSignIn(message: msg)
             return StS1Workshop.Failure(msg)
         }
@@ -328,7 +328,7 @@ final class StS1SteamAccount: ObservableObject {
     func authorizeSlayTheSpire1() async {
         guard !checkingLicense else { return }
         guard signedIn, let name = SteamSignIn.accountName else {
-            licenseError = "请先登录拥有正版《杀戮尖塔》的 Steam 账号。"
+            licenseError = L("Sign in first with a Steam account that owns Slay the Spire.")
             return
         }
         if workshopSteamApps != nil { return }
@@ -348,7 +348,7 @@ final class StS1SteamAccount: ObservableObject {
                 throw SteamError.disconnected
             }
             guard ownsGame else {
-                throw StS1Workshop.Failure("Steam 未返回此账号持有《杀戮尖塔》（AppID 646570）的正版许可。仅拥有正版游戏的账号可接入创意工坊。")
+                throw StS1Workshop.Failure(L("Steam reports no Slay the Spire (AppID 646570) licence on this account. Only accounts that own the game can use the Workshop."))
             }
             verifiedAccount = (name, steamID)
             UserDefaults.standard.set(steamID, forKey: Self.verifiedAccountIDDefaultsKey)
@@ -361,7 +361,7 @@ final class StS1SteamAccount: ObservableObject {
         } catch is CancellationError {
         } catch {
             if SteamSignIn.isSessionInvalidated(error) {
-                invalidateSignIn(message: "Steam 登录状态已失效，请重新登录。")
+                invalidateSignIn(message: L("Your Steam sign-in has expired. Sign in again."))
                 SteamLog.event("[sts1-workshop] session invalidated during verification: \(SteamSignIn.reason(error))")
             } else {
                 licenseError = (error as? LocalizedError)?.errorDescription ?? SteamSignIn.message(error)
@@ -390,7 +390,7 @@ final class StS1SteamAccount: ObservableObject {
 
     func workshopCall(_ method: SteamServiceMethod, timeout: TimeInterval = 20,
                       body: (UInt64) -> Data) async throws -> (eresult: Int32, body: Data) {
-        guard workshopReady else { throw StS1Workshop.Failure("请先验证拥有《杀戮尖塔》正版许可的 Steam 账号。") }
+        guard workshopReady else { throw StS1Workshop.Failure(L("Verify a Steam account that owns Slay the Spire first.")) }
         do {
             let steamID = try await ensureActiveSession()
             return try await session.callServiceMethodWithResult(method: method, body: body(steamID), timeout: timeout)
@@ -409,7 +409,7 @@ final class StS1SteamAccount: ObservableObject {
 
     func downloadWorkshopItem(itemID: UInt64, manifestGID: UInt64, into folder: URL, journalDir: URL,
                               progress: @escaping (SteamDownloadProgress) -> Void) async throws -> UInt64 {
-        guard workshopReady else { throw StS1Workshop.Failure("请先验证拥有《杀戮尖塔》正版许可的 Steam 账号。") }
+        guard workshopReady else { throw StS1Workshop.Failure(L("Verify a Steam account that owns Slay the Spire first.")) }
         do {
             _ = try await ensureActiveSession()
             return try await downloader.installWorkshopItem(
@@ -646,7 +646,7 @@ final class StS1WorkshopModel: ObservableObject {
             }
         }
 
-        throw StS1Workshop.Failure("暂时无法直连 Steam 社区评论区（网络受限或超时），请稍后重试或在 Safari 中查看。")
+        throw StS1Workshop.Failure(L("Couldn't reach Steam Community comments (network restricted or timed out). Try again later or view them in Safari."))
     }
 
     private nonisolated static func fetchPublicPublishedFileMetadata(ids: [UInt64]) async -> [UInt64: PublicWorkshopMetadata] {
@@ -845,7 +845,7 @@ final class StS1WorkshopModel: ObservableObject {
                 let found = (try? SteamWorkshopRequests.page(response.body, itemsField: 1, totalField: nil).items) ?? []
                 recordPreviewURLs(found)
                 unsubscribedInstalled = others.map { id in
-                    found.first(where: { $0.id == id }) ?? SteamWorkshopItem(id: id, appID: StS1Workshop.appID, title: "工坊模组 \(id)")
+                    found.first(where: { $0.id == id }) ?? SteamWorkshopItem(id: id, appID: StS1Workshop.appID, title: L("Workshop mod %@", id))
                 }
             }
             SteamLog.event("[sts1-workshop] subscribed=\(items.count) installed=\(record.installed.count)")
@@ -1045,12 +1045,12 @@ final class StS1WorkshopModel: ObservableObject {
         guard let url = URL(string: text), url.scheme == "https", let host = url.host?.lowercased(),
               host.hasSuffix(".steamusercontent.com") || host.hasSuffix(".steamstatic.com")
                 || host.hasSuffix(".steampowered.com") || host.hasSuffix(".akamaihd.net") else {
-            throw SteamError.chunkDownloadFailed("Steam 未返回可用的下载地址。")
+            throw SteamError.chunkDownloadFailed(L("Steam didn't return a usable download address."))
         }
         let (temporary, response) = try await URLSession.shared.download(from: url)
         defer { try? FileManager.default.removeItem(at: temporary) }
         guard let status = (response as? HTTPURLResponse)?.statusCode, (200...299).contains(status) else {
-            throw SteamError.chunkDownloadFailed("下载失败（HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)）。")
+            throw SteamError.chunkDownloadFailed(L("Download failed (HTTP %@).", (response as? HTTPURLResponse)?.statusCode ?? 0))
         }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let target = folder.appendingPathComponent(SteamWorkshopRecord.legacyFileName(item))
@@ -1064,12 +1064,12 @@ final class StS1WorkshopModel: ObservableObject {
         let eresult: Int32
         var errorDescription: String? {
             switch eresult {
-            case 2: return "Steam 暂时无法处理该请求，请稍后重试。"
-            case 9: return "找不到该工坊模组，可能已被作者删除。"
-            case 15: return "Steam 拒绝访问：当前账号无权获取该内容。"
-            case 25: return "Steam 订阅数量已达上限。"
-            case 84: return "请求过于频繁，请稍候再试。"
-            default: return "Steam 拒绝了请求（错误码 \(eresult)）。"
+            case 2: return L("Steam can't handle the request right now. Try again later.")
+            case 9: return L("Workshop mod not found; the author may have deleted it.")
+            case 15: return L("Steam denied access: this account can't get this content.")
+            case 25: return L("Steam subscription limit reached.")
+            case 84: return L("Too many requests. Wait a moment and try again.")
+            default: return L("Steam rejected the request (error code %@).", eresult)
             }
         }
     }
@@ -1191,7 +1191,7 @@ final class StS1ModManagerModel: ObservableObject {
 
     func clearCompatCache() {
         try? FileManager.default.removeItem(at: StS1Workshop.compatCacheDir)
-        statusBanner = "已清空自动兼容缓存，下次启动将重新体检并适配全部模组。"
+        statusBanner = L("Compat cache cleared. All mods will be checked and adapted again at next launch.")
         hasPendingRestart = true
     }
 
@@ -1215,7 +1215,7 @@ final class StS1ModManagerModel: ObservableObject {
         }
         if rc != 0 {
             let errStr = String(cString: errBuf)
-            throw StS1Workshop.Failure(errStr.isEmpty ? "导入模组失败" : errStr)
+            throw StS1Workshop.Failure(errStr.isEmpty ? L("Mod import failed") : errStr)
         }
         let deployed = String(cString: foldersBuf)
             .split(separator: "\n")
@@ -1223,7 +1223,7 @@ final class StS1ModManagerModel: ObservableObject {
             .filter { !$0.isEmpty }
         reload()
         hasPendingRestart = true
-        statusBanner = deployed.isEmpty ? "已导入模组" : "已导入：\(deployed.joined(separator: ", "))（重启生效）"
+        statusBanner = deployed.isEmpty ? L("Mod imported") : L("Imported: %@ (restart to apply)", deployed.joined(separator: ", "))
         return deployed
     }
 
