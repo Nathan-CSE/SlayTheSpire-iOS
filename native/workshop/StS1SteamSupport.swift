@@ -73,7 +73,7 @@ enum SteamInstallFiles {
     }
 }
 
-// MARK: - Token Storage (Keychain + LiveContainer Fallback)
+// MARK: - Token Storage (Keychain only)
 
 final class SteamTokenStore {
     private let serviceName = "sts1ios.steam.tokens"
@@ -87,7 +87,8 @@ final class SteamTokenStore {
         var savedAt: Date
     }
 
-    private var fallbackURL: URL {
+    /// Older versions also kept the token here, where mods and file sharing could read it.
+    private var legacyFileURL: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         return docs.appendingPathComponent(".sts1_steam_session.dat")
     }
@@ -116,7 +117,6 @@ final class SteamTokenStore {
         guard let data = try? JSONEncoder().encode(tokens) else { return }
 
         writeKeychainData(data)
-        writeContainerTokenFile(data)
     }
 
     func updateVerifiedAccount(accountName: String, steamID: UInt64, appID: UInt32) {
@@ -127,37 +127,24 @@ final class SteamTokenStore {
         tokens.verifiedAppID = appID
         guard let data = try? JSONEncoder().encode(tokens) else { return }
         writeKeychainData(data)
-        writeContainerTokenFile(data)
     }
 
     func loadTokens() -> StoredTokens? {
         let keychainTokens = loadKeychainTokens()
-        let fileTokens = loadContainerFileTokens()
+        guard FileManager.default.fileExists(atPath: legacyFileURL.path) else { return keychainTokens }
 
-        if let kc = keychainTokens {
-            // Keep container backup populated across LiveContainer re-signs/TeamID switches
-            // as long as the backup matches the current session or is missing.
-            if fileTokens == nil || fileTokens?.refreshToken != kc.refreshToken || fileTokens?.verifiedAppID != kc.verifiedAppID {
-                if let data = try? JSONEncoder().encode(kc) {
-                    writeContainerTokenFile(data)
-                }
-            }
-            return kc
+        let legacy = try? Data(contentsOf: legacyFileURL)
+        try? FileManager.default.removeItem(at: legacyFileURL)
+        if let keychainTokens { return keychainTokens }
+        if let legacy, (try? JSONDecoder().decode(StoredTokens.self, from: legacy)) != nil {
+            writeKeychainData(legacy)
         }
-
-        if let ft = fileTokens {
-            // Recover Keychain automatically after a cert/TeamID change when Documents/ persisted.
-            if let data = try? JSONEncoder().encode(ft) {
-                writeKeychainData(data)
-            }
-            return ft
-        }
-        return nil
+        return loadKeychainTokens()
     }
 
     func clearTokens() {
         deleteKeychainItem()
-        try? FileManager.default.removeItem(at: fallbackURL)
+        try? FileManager.default.removeItem(at: legacyFileURL)
     }
 
     var hasTokens: Bool { loadTokens() != nil }
@@ -179,14 +166,6 @@ final class SteamTokenStore {
         return nil
     }
 
-    private func loadContainerFileTokens() -> StoredTokens? {
-        guard let data = try? Data(contentsOf: fallbackURL),
-              let tokens = try? JSONDecoder().decode(StoredTokens.self, from: data) else {
-            return nil
-        }
-        return tokens
-    }
-
     private func writeKeychainData(_ data: Data) {
         deleteKeychainItem()
         let query: [String: Any] = [
@@ -200,16 +179,7 @@ final class SteamTokenStore {
         if status == errSecSuccess {
             SteamLog.trace("Tokens saved to Keychain")
         } else {
-            SteamLog.event("[steam-signin] keychain returned \(status); relying on container token file")
-        }
-    }
-
-    private func writeContainerTokenFile(_ data: Data) {
-        do {
-            try data.write(to: fallbackURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fallbackURL.path)
-        } catch {
-            SteamLog.event("[steam-signin] fallback token write failed")
+            SteamLog.event("[steam-signin] keychain returned \(status); the sign-in was not saved")
         }
     }
 
@@ -470,7 +440,7 @@ struct SteamSignInView: View {
                     Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
                 }
                 Section {
-                    Text(L("Your password is encrypted and sent only to Steam's own sign-in service, and is never stored. The sign-in token is kept only in this app's private storage; sign out to delete it."))
+                    Text(L("Your password is encrypted and sent only to Steam's own sign-in service, and is never stored. The sign-in token is kept only in this device's Keychain; sign out to delete it."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

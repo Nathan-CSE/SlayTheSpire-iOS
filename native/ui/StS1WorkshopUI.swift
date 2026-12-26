@@ -110,7 +110,7 @@ struct StS1ModHubRootView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.clockwise.circle.fill")
                         Text(cloudSync.hasPendingRestart
-                             ? L("Cloud saves were written to this device. Fully quit and restart the game now for them to take effect (don't keep playing the current run, or it may overwrite them).")
+                             ? L("Saves are ready to load. Fully quit and reopen the game now. Anything you play before that isn't kept.")
                              : L("Mod changes saved. They take effect after you fully quit and restart the game."))
                             .font(.footnote.weight(.medium))
                         Spacer()
@@ -2175,7 +2175,7 @@ private struct StS1CloudSyncTabView: View {
                 cloud.pullFromCloud(scope: scope)
             }
         } message: {
-            Text(L("Files in “%@” that differ will be overwritten with your PC's Steam Cloud saves. Your current phone saves are backed up first. Fully quit and restart the game after pulling.", scope.title))
+            Text(L("Files in “%@” that differ will be replaced with your Steam Cloud saves the next time you open the game. The saves on this device are backed up first.", scope.title))
         }
         .alert(L("Upload local saves to Steam Cloud?"), isPresented: $confirmPush) {
             Button(L("Cancel"), role: .cancel) {}
@@ -2183,7 +2183,7 @@ private struct StS1CloudSyncTabView: View {
                 cloud.pushToCloud(scope: scope)
             }
         } message: {
-            Text(L("Changed files in “%@” on this phone will be uploaded to Steam Cloud (AppID 646570), and Steam on your PC syncs them at launch. The desktop display config info.displayconfig is left out.", scope.title))
+            Text(L("Files in “%@” that differ will replace the ones in Steam Cloud, and Steam then copies them to your PC. The cloud's current saves are backed up to this device first.", scope.title))
         }
         .alert(L("Restore local save backup?"), isPresented: Binding(
             get: { backupToRestore != nil },
@@ -2198,7 +2198,7 @@ private struct StS1CloudSyncTabView: View {
             }
         } message: {
             if let snap = backupToRestore {
-                Text(L("Local saves will be rolled back to the backup from %@ (%@ files). The current state is backed up first.", WorkshopDateFormatters.comment.string(from: snap.createdAt), snap.fileCount))
+                Text(L("The backup from %@ (%@ files) will replace the saves on this device the next time you open the game. The current saves are backed up first.", WorkshopDateFormatters.comment.string(from: snap.createdAt), snap.fileCount))
             }
         }
         .alert(L("Steam Cloud saves"), isPresented: Binding(
@@ -2314,7 +2314,7 @@ private struct StS1CloudSyncTabView: View {
                     statChip(L("Synced %@", syncedCount), color: .green)
                     if downCount > 0 { statChip(L("To download %@", downCount), color: .cyan) }
                     if upCount > 0 { statChip(L("To upload %@", upCount), color: .orange) }
-                    if conflictCount > 0 { statChip(L("Close timestamps %@", conflictCount), color: .yellow) }
+                    if conflictCount > 0 { statChip(L("Changed on both %@", conflictCount), color: .yellow) }
                     Spacer()
                     if let refreshed = cloud.lastRefreshedAt {
                         Text(L("Compared at %@", WorkshopDateFormatters.comment.string(from: refreshed)))
@@ -2376,7 +2376,7 @@ private struct StS1CloudSyncTabView: View {
         } header: {
             Text(L("Sync actions"))
         } footer: {
-            Text(L("“Smart two-way sync” merges changes in both directions by latest modified time (it never deletes files), and backs up local saves before overwriting them. Before uploading, go back to the game's main menu so it saves."))
+            Text(L("“Smart two-way sync” copies whatever changed on one side since the last sync. If both sides have new progress, it changes nothing and asks you to pull or upload. Go back to the game's main menu before syncing, so the game has saved."))
         }
     }
 
@@ -2460,12 +2460,13 @@ private struct StS1CloudSyncTabView: View {
 
     private var backupsSection: some View {
         Section {
-            ForEach(cloud.backups.prefix(5)) { snap in
+            ForEach(cloud.backups) { snap in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(WorkshopDateFormatters.comment.string(from: snap.createdAt))
                             .font(.subheadline.weight(.medium))
-                        Text(L("%@ save files · %@", snap.fileCount, formatBytes(snap.totalBytes)))
+                        Text((snap.isCloudCopy ? L("From Steam Cloud") : L("From this device")) + " · "
+                             + L("%@ save files · %@", snap.fileCount, formatBytes(snap.totalBytes)))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -2480,7 +2481,7 @@ private struct StS1CloudSyncTabView: View {
         } header: {
             Text(L("Automatic local backups (%@)", cloud.backups.count))
         } footer: {
-            Text(L("A snapshot is kept every time Steam Cloud overwrites local saves (up to 8), so you can roll back at any time."))
+            Text(L("Saves are backed up before a sync or restore replaces them: up to 8 copies from this device and 8 from Steam Cloud. To put a cloud copy back in Steam Cloud, restore it, reopen the game, then choose “Upload to cloud”."))
         }
     }
 
