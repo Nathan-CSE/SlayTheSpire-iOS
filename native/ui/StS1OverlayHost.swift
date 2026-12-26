@@ -464,9 +464,9 @@ private struct StS1OverlayRootView: View {
             hotkeyChip("Tab", key: 61)
             hotkeyChip("Esc", key: 131)
             Button {
-                sts1_inject_mouse_button(1, 1, 0.5, 0.5)
+                sts1_inject_right_click(1)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
-                    sts1_inject_mouse_button(1, 0, 0.5, 0.5)
+                    sts1_inject_right_click(0)
                 }
                 rightClickArmed.toggle()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { rightClickArmed = false }
@@ -754,7 +754,7 @@ private struct StS1QuickSettingsView: View {
                 } header: {
                     Text(L("Touch and card play"))
                 } footer: {
-                    Text(L("With “Tap to lift cards” on, tap a card to lift and preview it, then drag it up to play. No long press needed."))
+                    Text(L("With “Tap to lift cards” on, tap a card to lift and preview it, then drag it up to play. No long press needed.") + "\n\n" + L("In card rewards and the shop, tap a card twice to inspect it and preview its upgrade."))
                 }
 
                 Section(L("Performance and display")) {

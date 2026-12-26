@@ -27,6 +27,8 @@ void sts1_show_native_keyboard(const char *initial_text);
 void sts1_hide_native_keyboard(void);
 void sts1_inject_key_event(int gdx_keycode, int down, int unicode_char);
 void sts1_inject_mouse_button(int gdx_button, int down, float norm_x, float norm_y);
+/// Right-clicks where the player last touched the game.
+void sts1_inject_right_click(int down);
 
 // FPS / Thermal / Workshop lifecycle control
 void sts1_set_fps_cap_mode(int mode); // 0=60, 1=30, 2=120

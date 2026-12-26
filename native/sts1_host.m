@@ -373,6 +373,13 @@ void sts1_inject_key_event(int gdx_keycode, int down, int unicode_char) {
     }
 }
 
+// Where the player last touched the game. The overlay's own buttons don't change it.
+static float g_last_touch_x = 0.5f, g_last_touch_y = 0.5f;
+
+void sts1_inject_right_click(int down) {
+    sts1_inject_mouse_button(1, down, g_last_touch_x, g_last_touch_y);
+}
+
 void sts1_inject_mouse_button(int gdx_button, int down, float norm_x, float norm_y) {
     StS1InputEvent evt = {0};
     evt.type = down ? 0 : 1;
@@ -504,6 +511,8 @@ static BOOL sts1_should_lock_landscape_for_window(UIWindow * _Nullable window) {
         evt.button = isSecondary ? 1 : 0;
         evt.x = (float)p.x;
         evt.y = (float)p.y;
+        g_last_touch_x = evt.x;
+        g_last_touch_y = evt.y;
         sts1_host_push_event(&evt);
         if (type == 1) {
             free_touch_slot(slot);
