@@ -8,7 +8,7 @@ import java.io.File;
 import java.nio.file.Files;
 
 /**
- * Applies phone-friendly defaults to the game's own settings, once per save slot.
+ * Turns on the game's Bigger Text setting, once per save slot. Every other setting keeps the game's default.
  *
  * The game writes every setting to disk on its first launch, so a stored "false" can't be told apart from a
  * choice the player made. A marker file records that the defaults were applied; after that the player's own
@@ -39,12 +39,6 @@ public final class GameDefaultsPatches {
         }
 
         prefs.putBoolean("Bigger Text", Settings.BIG_TEXT_MODE = true);
-        prefs.putBoolean("Fast Mode", Settings.FAST_MODE = true);
-        prefs.putBoolean("Summed Damage", Settings.SHOW_DMG_SUM = true);
-        prefs.putBoolean("Blocked Damage", Settings.SHOW_DMG_BLOCK = true);
-        prefs.putBoolean("Screen Shake", Settings.SCREEN_SHAKE = false);
-        // Only the checkbox: the live value follows "Tap to lift cards" (StS1CompatMod.applyInitialRuntimeSettings).
-        prefs.putBoolean("Touchscreen Enabled", true);
         prefs.flush();
         System.out.println("[StS1Compat] Default game settings applied to " + prefs.filepath);
         return true;

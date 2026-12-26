@@ -259,11 +259,10 @@ public final class StS1TestSuite {
             prefs.data.put("Bigger Text", "false");
             prefs.data.put("Upload Data", "false");
             check(GameDefaultsPatches.applyOnce(prefs, markers), "First launch should apply the default game settings");
-            check("true".equals(prefs.data.get("Bigger Text")) && Settings.BIG_TEXT_MODE
-                            && "true".equals(prefs.data.get("Fast Mode")) && Settings.FAST_MODE
-                            && "false".equals(prefs.data.get("Screen Shake")) && !Settings.SCREEN_SHAKE,
+            check("true".equals(prefs.data.get("Bigger Text")) && Settings.BIG_TEXT_MODE,
                     "Defaults must reach both the saved preferences and the live settings");
-            check("false".equals(prefs.data.get("Upload Data")), "Unrelated settings must be left alone");
+            check(prefs.data.size() == 2 && "false".equals(prefs.data.get("Upload Data")),
+                    "Every other setting must be left alone");
 
             prefs.data.put("Bigger Text", "false");
             check(!GameDefaultsPatches.applyOnce(prefs, markers) && "false".equals(prefs.data.get("Bigger Text")),
