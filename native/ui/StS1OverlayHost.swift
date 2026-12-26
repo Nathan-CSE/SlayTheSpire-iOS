@@ -63,6 +63,8 @@ struct StS1TouchConfigJSON: Codable, Equatable {
     var effectiveCornerInsetPercent: Int { min(max(cornerInsetPercent ?? 40, 0), 100) }
     // App UI language: "system", "en", "zh-Hans", ... nil means "system". Read by native/sts1_l10n.m.
     var uiLanguage: String?
+    // How to open the game's inspect view: "doubleTap" or "hold". nil means "doubleTap".
+    var inspectGesture: String?
 }
 
 // MARK: - C Exports from native/sts1_host.m
@@ -464,9 +466,9 @@ private struct StS1OverlayRootView: View {
             hotkeyChip("Tab", key: 61)
             hotkeyChip("Esc", key: 131)
             Button {
-                sts1_inject_mouse_button(1, 1, 0.5, 0.5)
+                sts1_inject_right_click(1)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
-                    sts1_inject_mouse_button(1, 0, 0.5, 0.5)
+                    sts1_inject_right_click(0)
                 }
                 rightClickArmed.toggle()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { rightClickArmed = false }
@@ -743,7 +745,14 @@ private struct StS1QuickSettingsView: View {
                         }
                         .pickerStyle(.segmented)
                     }
-                    Toggle(L("Two-finger tap to inspect (right-click)"), isOn: Binding(
+                    Picker(L("Inspect a card or relic"), selection: Binding(
+                        get: { hud.config.inspectGesture ?? "doubleTap" },
+                        set: { hud.config.inspectGesture = $0; hud.saveConfig() }
+                    )) {
+                        Text(L("Double tap")).tag("doubleTap")
+                        Text(L("Touch and hold")).tag("hold")
+                    }
+                    Toggle(L("Two-finger tap to right-click"), isOn: Binding(
                         get: { hud.config.twoFingerInspect },
                         set: { hud.config.twoFingerInspect = $0; hud.saveConfig() }
                     ))
@@ -754,7 +763,7 @@ private struct StS1QuickSettingsView: View {
                 } header: {
                     Text(L("Touch and card play"))
                 } footer: {
-                    Text(L("With “Tap to lift cards” on, tap a card to lift and preview it, then drag it up to play. No long press needed."))
+                    Text(L("With “Tap to lift cards” on, tap a card to lift and preview it, then drag it up to play. No long press needed.") + "\n\n" + L("Inspecting works in card rewards and the shop. While inspecting, tap the card to switch its upgrade preview on or off, and tap outside it to close.") + "\n\n" + L("A right-click cancels aiming a card or potion, and some mods use it."))
                 }
 
                 Section(L("Performance and display")) {

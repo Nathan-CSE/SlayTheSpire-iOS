@@ -19,6 +19,7 @@ public final class GdxSdlNatives {
         public String retapAction = "putDown"; // putDown | play | none
         public int liftHeightPercent = 50;
         public boolean twoFingerInspect = true;
+        public String inspectGesture = "doubleTap"; // doubleTap | hold
         public boolean hideEnemyPanelWhileTargeting = true;
         public int targetFpsMode = 0;
         public boolean autoThermalGuard = true;
@@ -101,6 +102,7 @@ public final class GdxSdlNatives {
         if ("play".equalsIgnoreCase(cfg.retapAction)) retap = "play";
         else if ("none".equalsIgnoreCase(cfg.retapAction)) retap = "none";
         System.setProperty("sts1.touch.card_retap_action", retap);
+        System.setProperty("sts1.touch.inspect_gesture", "hold".equals(cfg.inspectGesture) ? "hold" : "doubleTap");
         System.setProperty("sts1.touch.hide_enemy_intent", String.valueOf(cfg.hideEnemyPanelWhileTargeting));
     }
 

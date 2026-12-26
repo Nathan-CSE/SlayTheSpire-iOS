@@ -55,6 +55,8 @@ void sts1_set_resolution_mode(const char *mode); // "native" | "balanced" | "per
 
 void sts1_inject_key_event(int gdx_keycode, int down, int unicode_char);
 void sts1_inject_mouse_button(int gdx_button, int down, float norm_x, float norm_y);
+/// Right-clicks where the player last touched the game.
+void sts1_inject_right_click(int down);
 
 void sts1_notify_touch_config_changed(void);
 void sts1_notify_mod_control_changed(void);

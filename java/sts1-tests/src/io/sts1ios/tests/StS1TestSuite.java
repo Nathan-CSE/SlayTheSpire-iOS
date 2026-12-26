@@ -71,6 +71,7 @@ public final class StS1TestSuite {
         testTouchAndDisplayCompat();
         testTapToLift();
         testTextEntry();
+        testInspect();
         testGameDefaults();
         testSaveRescueBackup();
         testCrashSentinelCycle();
@@ -508,6 +509,12 @@ public final class StS1TestSuite {
         String failure = io.sts1ios.compat.TextEntryChecks.run();
         check(failure == null, "Text boxes: " + failure);
         pass("Text boxes open and close the iOS keyboard; backspace deletes one letter");
+    }
+
+    private static void testInspect() {
+        String failure = io.sts1ios.compat.InspectChecks.run();
+        check(failure == null, "Inspect: " + failure);
+        pass("A second tap opens the inspect view; tapping the inspected card toggles its upgrade");
     }
 
     private static void testSaveRescueBackup() throws Exception {

@@ -2,6 +2,8 @@ package com.megacrit.cardcrawl.core;
 
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.megacrit.cardcrawl.characters.CharacterManager;
+import com.megacrit.cardcrawl.screens.SingleCardViewPopup;
+import com.megacrit.cardcrawl.screens.SingleRelicViewPopup;
 import com.megacrit.cardcrawl.screens.mainMenu.MainMenuScreen;
 
 public class CardCrawlGame {
@@ -9,6 +11,8 @@ public class CardCrawlGame {
     public static String TRUE_VERSION_NUM = "2022-12-01";
     public static Object displayTimer;
     public static MainMenuScreen mainMenuScreen = new MainMenuScreen();
+    public static SingleCardViewPopup cardPopup = new SingleCardViewPopup();
+    public static SingleRelicViewPopup relicPopup = new SingleRelicViewPopup();
     public static CharacterManager characterManager = new CharacterManager();
     private OrthographicCamera camera = new OrthographicCamera();
     public void create() {}
