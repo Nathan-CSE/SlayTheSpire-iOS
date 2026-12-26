@@ -315,6 +315,16 @@ public final class StS1TestSuite {
         DisplayFullscreenPatches.applyResponsiveMetrics(2048, 1536, true);
         check(!Settings.isLetterbox && Settings.WIDTH == 2048 && Settings.HEIGHT == 1536,
                 "iPad 4:3 should run fullscreen without letterboxing");
+        // Landscape pixels: 13-inch, 11-inch Pro, 11-inch Air / iPad 10, mini.
+        int[][] ipads = {{2752, 2064}, {2732, 2048}, {2420, 1668}, {2360, 1640}, {2266, 1488}};
+        for (int[] s : ipads) {
+            DisplayFullscreenPatches.applyResponsiveMetrics(s[0], s[1], true);
+            check(Settings.isFourByThree && !Settings.isLetterbox
+                            && Math.abs(1920f * Settings.scale - s[0]) < 1f
+                            && 1136f * Settings.yScale >= s[1]
+                            && Settings.renderScale == Settings.yScale,
+                    "iPad " + s[0] + "x" + s[1] + " should use the 4:3 layout with backgrounds covering the screen");
+        }
         DisplayFullscreenPatches.applyResponsiveMetrics(2556, 1179, true);
         check(!Settings.isLetterbox && Settings.WIDTH == 2556 && Settings.HEIGHT == 1179 && Settings.scale > 0.5f,
                 "iPhone 19.5:9 wide screen should keep valid UI scale");

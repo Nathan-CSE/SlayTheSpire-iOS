@@ -777,21 +777,24 @@ private struct StS1QuickSettingsView: View {
                         }
                     }
 
-                    StS1InsetSlider(
-                        title: L("Keep clear of Dynamic Island"),
-                        value: hud.config.effectiveSafeAreaPercent,
-                        set: { hud.config.safeAreaPercent = $0 },
-                        commit: { hud.saveConfig() }
-                    )
-                    StS1InsetSlider(
-                        title: L("Keep clear of rounded corners (other side)"),
-                        value: hud.config.effectiveCornerInsetPercent,
-                        set: { hud.config.cornerInsetPercent = $0 },
-                        commit: { hud.saveConfig() }
-                    )
-                    Text(L("Screen edge settings take effect the next time the app starts."))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    // iPads have no Dynamic Island and only slightly rounded corners: the game uses the whole screen.
+                    if UIDevice.current.userInterfaceIdiom != .pad {
+                        StS1InsetSlider(
+                            title: L("Keep clear of Dynamic Island"),
+                            value: hud.config.effectiveSafeAreaPercent,
+                            set: { hud.config.safeAreaPercent = $0 },
+                            commit: { hud.saveConfig() }
+                        )
+                        StS1InsetSlider(
+                            title: L("Keep clear of rounded corners (other side)"),
+                            value: hud.config.effectiveCornerInsetPercent,
+                            set: { hud.config.cornerInsetPercent = $0 },
+                            commit: { hud.saveConfig() }
+                        )
+                        Text(L("Screen edge settings take effect the next time the app starts."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
 
                     HStack {
                         Label("\(hud.liveFps) FPS (\(hud.liveFrameMs)ms)", systemImage: "speedometer")
