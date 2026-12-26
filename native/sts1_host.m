@@ -1378,7 +1378,15 @@ static void sts1_install_controller_observers(void) {
 }
 
 - (void)sceneDidBecomeActive:(UIScene *)scene {
-    (void)scene;
+    // Ask again now that the scene is on screen (edge swipes must be deferred by both windows).
+    for (UIWindow *w in ((UIWindowScene *)scene).windows) {
+        [w.rootViewController setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
+    }
+    UIWindowScene *ws = (UIWindowScene *)scene;
+    sts1_host_logf("scene_active os=%s scene=%.0fx%.0f screen=%.0fx%.0f",
+                   UIDevice.currentDevice.systemVersion.UTF8String,
+                   ws.coordinateSpace.bounds.size.width, ws.coordinateSpace.bounds.size.height,
+                   ws.screen.bounds.size.width, ws.screen.bounds.size.height);
     atomic_store_explicit(&g_resigning_active, 0, memory_order_release);
     atomic_store_explicit(&g_bounds_dirty, 1, memory_order_release);
     StS1InputEvent evt = {0};
