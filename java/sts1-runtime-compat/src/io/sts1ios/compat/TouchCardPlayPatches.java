@@ -1,5 +1,6 @@
 package io.sts1ios.compat;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.evacipated.cardcrawl.modthespire.lib.SpirePatch2;
 import com.evacipated.cardcrawl.modthespire.lib.SpireReturn;
@@ -38,18 +39,24 @@ public final class TouchCardPlayPatches {
     private static volatile Field inspectCountField;
     private static volatile Field arrowXField;
     private static volatile Field arrowYField;
+    private static volatile Field clickDragControlField;
+    private static volatile Field hoverStartLineField;
     private static volatile Method playCardMethod;
     private static boolean reflectionFailed = false;
 
-    private static AbstractCard lastInspectedCard = null;
+    // The card a tap has lifted, until it is put down, played or dragged.
+    private static AbstractCard liftedCard = null;
+    // The current touch, if it started on a hand card.
+    private static AbstractCard pressedCard = null;
+    private static boolean pressMoved = false;
+    private static float pressX, pressY, pressCardX;
 
     private TouchCardPlayPatches() {}
 
-    public static float computeLiftedTargetY(float baseY, int liftPct, float scale) {
+    /** Centre height of a lifted card: 0% is where the game puts a hovered card, 100% is 180 units higher. */
+    public static float liftedCardY(int liftPct, float scale) {
         int clamped = Math.max(0, Math.min(100, liftPct));
-        // 35% -> ~260 * scale (matching StS1 mobile ergonomics); 100% -> 390 * scale.
-        float extraLift = ((clamped - 35) / 65.0f) * (130.0f * scale);
-        return Math.max(baseY + extraLift, 110.0f * scale);
+        return (210.0f + 1.8f * clamped) * scale;
     }
 
     public static boolean shouldHideEnemyIntent(AbstractPlayer player) {
@@ -70,10 +77,16 @@ public final class TouchCardPlayPatches {
             fAX.setAccessible(true);
             Field fAY = AbstractPlayer.class.getDeclaredField("arrowY");
             fAY.setAccessible(true);
+            Field fClickDrag = AbstractPlayer.class.getDeclaredField("isUsingClickDragControl");
+            fClickDrag.setAccessible(true);
+            Field fStart = AbstractPlayer.class.getDeclaredField("hoverStartLine");
+            fStart.setAccessible(true);
             Method mPlay = AbstractPlayer.class.getDeclaredMethod("playCard");
             mPlay.setAccessible(true);
 
             inspectCountField = fCount;
+            clickDragControlField = fClickDrag;
+            hoverStartLineField = fStart;
             arrowXField = fAX;
             arrowYField = fAY;
             playCardMethod = mPlay;
@@ -127,6 +140,181 @@ public final class TouchCardPlayPatches {
         }
     }
 
+    private static void forgetCard() {
+        liftedCard = null;
+        pressedCard = null;
+        pressMoved = false;
+    }
+
+    private static void putDown(AbstractPlayer player) {
+        player.releaseCard();
+        InputHelper.moveCursorToNeutralPosition();
+        forgetCard();
+    }
+
+    private static boolean near(float x, float y) {
+        float limit = 40.0f * Settings.scale;
+        return Math.abs(InputHelper.mX - x) <= limit && Math.abs(InputHelper.mY - y) <= limit;
+    }
+
+    /**
+     * Runs before the game's clickAndDragCards and handles taps on hand cards; real drags are left to the game.
+     *
+     * In touchscreen mode the game keeps a tapped card flagged as "dragging" after the finger lifts. It also keeps
+     * the height it last had above the finger, so on a phone it rises out from under the touch point and is dropped.
+     *
+     * @return true if the touch was handled here and the game's own code must be skipped this frame
+     */
+    public static boolean beforeClickAndDrag(AbstractPlayer player) {
+        if (!Settings.isTouchScreen || Settings.isControllerMode) {
+            if (liftedCard != null && liftedCard == player.hoveredCard) {
+                player.releaseCard();
+            }
+            forgetCard();
+            return false;
+        }
+        AbstractCard card = player.hoveredCard;
+        if (card == null || player.inSingleTargetMode) {
+            forgetCard();
+            if (card == null) {
+                setInspectCount(player, 0);
+            }
+            return false;
+        }
+        if (liftedCard != card) liftedCard = null;
+        if (pressedCard != card) pressedCard = null;
+
+        if (InputHelper.justClickedLeft) {
+            if (!card.isHoveredInHand(1.0f)) {
+                // Touched something else: put this card down and let the touch reach what is under the finger.
+                player.releaseCard();
+                forgetCard();
+                InputHelper.isMouseDown = true;
+                if (player.hand.getHoveredCard() != null) {
+                    InputHelper.touchDown = true; // the game sees a fresh press on that card next frame
+                } else {
+                    InputHelper.justClickedLeft = true;
+                }
+                return false;
+            }
+            pressedCard = card;
+            pressMoved = false;
+            pressX = InputHelper.mX;
+            pressY = InputHelper.mY;
+            pressCardX = card.target_x;
+            if (liftedCard == null) {
+                setInspectCount(player, 0);
+                return false; // the game picks the card up
+            }
+            InputHelper.justClickedLeft = false;
+            player.isDraggingCard = true;
+            return true;
+        }
+
+        if (pressedCard == null) {
+            return false;
+        }
+        if (!player.isDraggingCard) {
+            pressedCard = null;
+            return false;
+        }
+        // The game moves the cursor to the card's centre on the first press, so that spot also counts as "not moved".
+        if (!pressMoved && !near(pressX, pressY) && !near(card.current_x, AbstractCard.IMG_HEIGHT / 2.0f)) {
+            pressMoved = true;
+            liftedCard = null;
+        }
+        if (!InputHelper.justReleasedClickLeft) {
+            return !pressMoved;
+        }
+        pressedCard = null;
+        if (pressMoved) {
+            if (player.isHoveringDropZone) {
+                return false; // the game plays it
+            }
+            putDown(player);
+            return true;
+        }
+        if (liftedCard == null) {
+            liftedCard = card;
+            setInspectCount(player, 1);
+            return true;
+        }
+        retapLiftedCard(player, card);
+        return true;
+    }
+
+    /** Runs after clickAndDragCards: holds a tapped card at the chosen height. */
+    public static void afterClickAndDrag(AbstractPlayer player) {
+        AbstractCard card = player.hoveredCard;
+        if (!Settings.isTouchScreen || Settings.isControllerMode || card == null || player.inSingleTargetMode) {
+            return;
+        }
+        boolean held = pressedCard == card && !pressMoved;
+        boolean lifted = liftedCard == card && pressedCard == null;
+        if (!held && !lifted) {
+            return;
+        }
+        card.target_y = liftedCardY(StS1CompatMod.readIntProp("sts1.touch.card_lift_pct", 50, 0, 100), Settings.scale);
+        card.target_x = pressCardX;
+        if (lifted) {
+            // The game drops a card the cursor isn't on. Keep it on the card, below the play zone (350 units).
+            int x = (int) card.current_x;
+            int y = (int) Math.min(card.current_y, 240.0f * Settings.scale);
+            moveCursor(x, y);
+        }
+    }
+
+    private static void moveCursor(int x, int y) {
+        InputHelper.mX = x;
+        InputHelper.mY = y;
+        if (Gdx.input != null) {
+            Gdx.input.setCursorPosition(x, Settings.HEIGHT - y);
+        }
+    }
+
+    private static void retapLiftedCard(AbstractPlayer player, AbstractCard card) {
+        RetapAction action = RetapAction.fromProperty();
+        if (action == RetapAction.NONE) {
+            return;
+        }
+        if (action == RetapAction.PLAY && playCardMethod != null
+                && card.hasEnoughEnergy() && card.canUse(player, null)) {
+            try {
+                if (card.target == AbstractCard.CardTarget.ENEMY
+                        || card.target == AbstractCard.CardTarget.SELF_AND_ENEMY) {
+                    aimWithTaps(player, card);
+                } else {
+                    playCardMethod.invoke(player);
+                    setInspectCount(player, 0);
+                    InputHelper.moveCursorToNeutralPosition();
+                }
+                forgetCard();
+                return;
+            } catch (Throwable t) {
+                System.err.println("[StS1Compat] Playing a lifted card by tap failed: " + t);
+            }
+        }
+        putDown(player);
+    }
+
+    /** Aims the card so the next tap on an enemy plays it; a tap low on the screen, over the hand, cancels. */
+    private static void aimWithTaps(AbstractPlayer player, AbstractCard card) throws IllegalAccessException {
+        int x = Settings.WIDTH / 2;
+        int y = (int) (Settings.HEIGHT * 0.5f);
+        clickDragControlField.setBoolean(player, true); // without this the aim is cancelled when no finger is down
+        hoverStartLineField.setFloat(player, 650.0f * Settings.scale); // the game cancels 400 units below this line
+        arrowXField.setFloat(player, x);
+        arrowYField.setFloat(player, y);
+        player.inSingleTargetMode = true;
+        player.isDraggingCard = false;
+        card.untip();
+        player.hand.refreshHandLayout();
+        card.target_x = x;
+        card.target_y = 260.0f * Settings.scale;
+        card.targetDrawScale = 1.0f;
+        moveCursor(x, y);
+    }
+
     @SpirePatch2(
             clz = AbstractPlayer.class,
             method = "clickAndDragCards"
@@ -134,83 +322,12 @@ public final class TouchCardPlayPatches {
     public static class TapToLiftPatch {
         public static SpireReturn<Boolean> Prefix(AbstractPlayer __instance) {
             StS1CompatMod.applyInitialRuntimeSettings();
-            if (!Settings.isTouchScreen || Settings.isControllerMode) {
-                lastInspectedCard = null;
-                return SpireReturn.Continue();
-            }
-
-            AbstractCard hovered = __instance.hoveredCard;
-            int inspectCount = getInspectCount(__instance);
-
-            if (hovered == null) {
-                lastInspectedCard = null;
-                return SpireReturn.Continue();
-            }
-
-            // Detect user re-tapping the currently lifted card while NOT in drop zone.
-            if (!__instance.isDraggingCard
-                    && !__instance.inSingleTargetMode
-                    && !__instance.isHoveringDropZone
-                    && InputHelper.justReleasedClickLeft
-                    && inspectCount >= 1
-                    && hovered == lastInspectedCard) {
-                RetapAction action = RetapAction.fromProperty();
-                if (action == RetapAction.NONE) {
-                    // Keep the card hovered/lifted; swallow re-tap release.
-                    setInspectCount(__instance, 1);
-                    return SpireReturn.Return(true);
-                }
-                if (action == RetapAction.PLAY) {
-                    if (hovered.hasEnoughEnergy() && hovered.canUse(__instance, null)) {
-                        if (hovered.target == AbstractCard.CardTarget.ENEMY
-                                || hovered.target == AbstractCard.CardTarget.SELF_AND_ENEMY) {
-                            __instance.inSingleTargetMode = true;
-                            __instance.isDraggingCard = false;
-                            ensureReflection();
-                            try {
-                                if (arrowXField != null) arrowXField.setFloat(__instance, InputHelper.mX);
-                                if (arrowYField != null) arrowYField.setFloat(__instance, InputHelper.mY);
-                            } catch (Throwable ignored) {
-                            }
-                            hovered.untip();
-                            __instance.hand.refreshHandLayout();
-                            hovered.target_y = computeLiftedTargetY(260.0f * Settings.scale,
-                                    StS1CompatMod.readIntProp("sts1.touch.card_lift_pct", 35, 0, 100),
-                                    Settings.scale);
-                            hovered.target_x = Settings.WIDTH / 2.0f;
-                            hovered.targetDrawScale = 1.0f;
-                            return SpireReturn.Return(true);
-                        } else if (playCardMethod != null) {
-                            try {
-                                playCardMethod.invoke(__instance);
-                                lastInspectedCard = null;
-                                return SpireReturn.Return(true);
-                            } catch (Throwable ignored) {
-                            }
-                        }
-                    }
-                }
-                // RetapAction.RELEASE falls through to vanilla inspectCount++ release logic.
-            }
-
-            return SpireReturn.Continue();
+            ensureReflection();
+            return beforeClickAndDrag(__instance) ? SpireReturn.Return(true) : SpireReturn.Continue();
         }
 
-        public static void Postfix(AbstractPlayer __instance, boolean __result) {
-            if (!Settings.isTouchScreen || Settings.isControllerMode) {
-                return;
-            }
-            AbstractCard hovered = __instance.hoveredCard;
-            int inspectCount = getInspectCount(__instance);
-            if (hovered != null && inspectCount >= 1 && !__instance.isDraggingCard) {
-                lastInspectedCard = hovered;
-                int liftPct = StS1CompatMod.readIntProp("sts1.touch.card_lift_pct", 35, 0, 100);
-                if (liftPct != 35) {
-                    hovered.target_y = computeLiftedTargetY(hovered.target_y, liftPct, Settings.scale);
-                }
-            } else if (hovered == null) {
-                lastInspectedCard = null;
-            }
+        public static void Postfix(AbstractPlayer __instance) {
+            afterClickAndDrag(__instance);
         }
     }
 }

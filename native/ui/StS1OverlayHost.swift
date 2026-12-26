@@ -622,6 +622,33 @@ private struct StS1OverlayRootView: View {
 
 // MARK: - Quick Settings Panel
 
+/// Icon above text, so all three fit on one line at equal widths. Not a Label: inside a Form, Label puts the icon
+/// in its own wide column and tints it, which hid the Mods icon against its blue button.
+private struct StS1ShortcutButton: View {
+    let title: String
+    let icon: String
+    let tab: Int
+
+    var body: some View {
+        Button {
+            StS1OverlayHost.shared.showQuickMenu = false
+            StS1WorkshopPresenter.present(initialTab: tab)
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .frame(height: 24)
+                Text(title)
+                    .font(.subheadline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+    }
+}
+
 private struct StS1QuickSettingsView: View {
     @ObservedObject private var hud = StS1OverlayHost.shared
 
@@ -639,32 +666,9 @@ private struct StS1QuickSettingsView: View {
             Form {
                 Section {
                     HStack(spacing: 10) {
-                        Button {
-                            hud.showQuickMenu = false
-                            StS1WorkshopPresenter.present(initialTab: 0)
-                        } label: {
-                            Label(L("Mods"), systemImage: "shippingbox.fill")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-
-                        Button {
-                            hud.showQuickMenu = false
-                            StS1WorkshopPresenter.present(initialTab: 1)
-                        } label: {
-                            Label(L("Workshop"), systemImage: "sparkles")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-
-                        Button {
-                            hud.showQuickMenu = false
-                            StS1WorkshopPresenter.present(initialTab: 2)
-                        } label: {
-                            Label(L("Cloud saves"), systemImage: "icloud.fill")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
+                        StS1ShortcutButton(title: L("Mods"), icon: "shippingbox.fill", tab: 0)
+                        StS1ShortcutButton(title: L("Workshop"), icon: "sparkles", tab: 1)
+                        StS1ShortcutButton(title: L("Cloud saves"), icon: "icloud.fill", tab: 2)
                     }
                 } header: {
                     Text(L("Mods and saves"))
@@ -700,15 +704,18 @@ private struct StS1QuickSettingsView: View {
                             Text(act.title).tag(act.rawValue)
                         }
                     }
-                    Picker(L("Lift height"), selection: Binding(
-                        get: { hud.config.liftHeightPercent },
-                        set: { hud.config.liftHeightPercent = $0; hud.saveConfig() }
-                    )) {
-                        ForEach([0, 25, 50, 75, 100], id: \.self) { pct in
-                            Text("\(pct)%").tag(pct)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(L("Lift height"))
+                        Picker(L("Lift height"), selection: Binding(
+                            get: { hud.config.liftHeightPercent },
+                            set: { hud.config.liftHeightPercent = $0; hud.saveConfig() }
+                        )) {
+                            ForEach([0, 25, 50, 75, 100], id: \.self) { pct in
+                                Text("\(pct)%").tag(pct)
+                            }
                         }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
                     Toggle(L("Two-finger tap to inspect (right-click)"), isOn: Binding(
                         get: { hud.config.twoFingerInspect },
                         set: { hud.config.twoFingerInspect = $0; hud.saveConfig() }
@@ -724,15 +731,18 @@ private struct StS1QuickSettingsView: View {
                 }
 
                 Section(L("Performance and display")) {
-                    Picker(L("Frame rate cap"), selection: Binding(
-                        get: { hud.config.targetFpsMode },
-                        set: { hud.config.targetFpsMode = $0; hud.saveConfig() }
-                    )) {
-                        Text("30 Hz").tag(1)
-                        Text("60 Hz").tag(0)
-                        Text("120 Hz").tag(2)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(L("Frame rate cap"))
+                        Picker(L("Frame rate cap"), selection: Binding(
+                            get: { hud.config.targetFpsMode },
+                            set: { hud.config.targetFpsMode = $0; hud.saveConfig() }
+                        )) {
+                            Text("30 Hz").tag(1)
+                            Text("60 Hz").tag(0)
+                            Text("120 Hz").tag(2)
+                        }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
 
                     Toggle(L("Thermal guard (caps frame rate when hot or low on battery)"), isOn: Binding(
                         get: { hud.config.autoThermalGuard },

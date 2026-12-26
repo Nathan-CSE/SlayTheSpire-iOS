@@ -13,6 +13,7 @@ public class InputHelper {
     public static boolean scrolledDown;
     public static boolean scrolledUp;
     public static boolean pressedEscape;
+    public static void moveCursorToNeutralPosition() { mX = 10; mY = 540; }
     public static void updateFirst() {}
     public static void updateLast() {}
 }
