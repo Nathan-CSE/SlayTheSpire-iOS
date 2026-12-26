@@ -73,7 +73,7 @@ void sts1_get_fps_snapshot(int *out_fps, int *out_frame_ms, int *out_thermal, in
 
 // Weak hooks implemented by SwiftUI overlay (StS1OverlayHost.swift via @_cdecl)
 extern void sts1_swift_attach_scene(void *window_scene_ptr) __attribute__((weak));
-extern void sts1_swift_notify_screen_tap(void) __attribute__((weak));
+extern void sts1_swift_notify_screen_tap(int32_t fingers_down) __attribute__((weak));
 extern void sts1_swift_notify_controller_state(int connected) __attribute__((weak));
 extern void sts1_swift_set_loading_progress(int percent, const char *message) __attribute__((weak));
 extern void sts1_swift_prepare_saves(void) __attribute__((weak));

@@ -33,6 +33,20 @@ enum StS1ResolutionMode: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// What brings up the floating settings button.
+enum StS1GearMode: String, CaseIterable, Identifiable {
+    case everyTap, threeFingerTap, always
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .everyTap: return L("After every tap")
+        case .threeFingerTap: return L("After a three-finger tap")
+        case .always: return L("Always")
+        }
+    }
+}
+
 struct StS1TouchConfigJSON: Codable, Equatable {
     var touchLiftEnabled: Bool = true
     var retapAction: String = StS1RetapAction.putDown.rawValue
@@ -60,6 +74,15 @@ struct StS1TouchConfigJSON: Codable, Equatable {
     var effectiveSafeAreaPercent: Int { min(max(safeAreaPercent ?? 100, 0), 100) }
     // Same idea for the edge opposite the Island, whose rounded corners clip corner UI. nil means 40.
     var cornerInsetPercent: Int?
+    // With autoHideGear on: true means only a three-finger tap shows the gear. nil means every tap does.
+    var gearNeedsThreeFingers: Bool?
+    var gearMode: StS1GearMode {
+        get { !autoHideGear ? .always : gearNeedsThreeFingers == true ? .threeFingerTap : .everyTap }
+        set {
+            autoHideGear = newValue != .always
+            gearNeedsThreeFingers = newValue == .threeFingerTap
+        }
+    }
     var effectiveCornerInsetPercent: Int { min(max(cornerInsetPercent ?? 40, 0), 100) }
     // App UI language: "system", "en", "zh-Hans", ... nil means "system". Read by native/sts1_l10n.m.
     var uiLanguage: String?
@@ -79,9 +102,12 @@ public func sts1_swift_attach_scene(_ windowScenePtr: UnsafeMutableRawPointer?) 
 }
 
 @_cdecl("sts1_swift_notify_screen_tap")
-public func sts1_swift_notify_screen_tap() {
+public func sts1_swift_notify_screen_tap(_ fingersDown: Int32) {
     DispatchQueue.main.async {
-        StS1OverlayHost.shared.revealGearTemporarily()
+        let host = StS1OverlayHost.shared
+        if host.config.gearMode != .threeFingerTap || fingersDown >= 3 {
+            host.revealGearTemporarily()
+        }
     }
 }
 
@@ -225,7 +251,8 @@ final class StS1OverlayHost: ObservableObject {
                 withAnimation(.easeOut(duration: 0.25)) {
                     self.loadingActive = false
                 }
-                self.scheduleAutoHideIfNeeded()
+                // Longer than usual, so the button is easy to find whatever brings it up later.
+                self.scheduleAutoHideIfNeeded(after: 10)
             }
         }
     }
@@ -246,7 +273,7 @@ final class StS1OverlayHost: ObservableObject {
         scheduleAutoHideIfNeeded()
     }
 
-    func scheduleAutoHideIfNeeded() {
+    func scheduleAutoHideIfNeeded(after delay: TimeInterval = 3) {
         autoHideWorkItem?.cancel()
         autoHideWorkItem = nil
         guard config.autoHideGear, !isEditingLayout, !showQuickMenu, !showDiagnostics, !loadingActive else {
@@ -262,7 +289,7 @@ final class StS1OverlayHost: ObservableObject {
             }
         }
         autoHideWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: item)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
     }
 
     func saveConfig() {
@@ -827,11 +854,15 @@ private struct StS1QuickSettingsView: View {
                     }
                 }
 
-                Section(L("Floating buttons and debugging")) {
-                    Toggle(L("Auto-hide the settings gear (tap the screen to show it for 3 s)"), isOn: Binding(
-                        get: { hud.config.autoHideGear },
-                        set: { hud.config.autoHideGear = $0; hud.saveConfig(); hud.scheduleAutoHideIfNeeded() }
-                    ))
+                Section {
+                    Picker(L("Show the settings button"), selection: Binding(
+                        get: { hud.config.gearMode },
+                        set: { hud.config.gearMode = $0; hud.saveConfig(); hud.scheduleAutoHideIfNeeded() }
+                    )) {
+                        ForEach(StS1GearMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
                     Toggle(L("Show mod shortcut bar (F1 / Tab / Esc / keyboard)"), isOn: Binding(
                         get: { hud.config.showHotkeyBar },
                         set: { hud.config.showHotkeyBar = $0; hud.saveConfig() }
@@ -853,6 +884,10 @@ private struct StS1QuickSettingsView: View {
                     } label: {
                         Label(L("View log and compat report"), systemImage: "doc.text.magnifyingglass")
                     }
+                } header: {
+                    Text(L("Floating buttons and debugging"))
+                } footer: {
+                    Text(L("The settings button hides again after 3 seconds. It always shows for 10 seconds when the game starts."))
                 }
             }
             .navigationTitle(L("Quick settings"))

@@ -488,9 +488,6 @@ static BOOL sts1_should_lock_landscape_for_window(UIWindow * _Nullable window) {
 }
 
 - (void)dispatchTouches:(NSSet<UITouch *> *)touches event:(UIEvent *)event type:(int32_t)type {
-    if (type == 0 && sts1_swift_notify_screen_tap) {
-        sts1_swift_notify_screen_tap();
-    }
     int isSecondary = 0;
     if (@available(iOS 13.4, *)) {
         if (event && (event.buttonMask & UIEventButtonMaskSecondary) != 0) {
@@ -517,6 +514,13 @@ static BOOL sts1_should_lock_landscape_for_window(UIWindow * _Nullable window) {
         if (type == 1) {
             free_touch_slot(slot);
         }
+    }
+    if (type == 0 && sts1_swift_notify_screen_tap) {
+        int32_t fingersDown = 0;
+        for (int i = 0; i < MAX_TOUCH_SLOTS; i++) {
+            if (g_touch_ptrs[i] != NULL) fingersDown++;
+        }
+        sts1_swift_notify_screen_tap(fingersDown);
     }
 }
 

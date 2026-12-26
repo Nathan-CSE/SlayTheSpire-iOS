@@ -118,7 +118,7 @@ Most of this is the original project's design.
   - Desktop GLSL -> OpenGL ES 100/300 shader sanitizer (`native/gdx_jni_bridge.c` + `FragmentShaderCompat`)
   - `UIApplicationSceneManifest` (`StS1SceneDelegate`): native fullscreen on iPad (game kept at screen size and scaled to fit if iPadOS puts it in a window) & unfolded iPhone Duo, landscape lock on iPad and compact iPhones, `CADisplayLink` 30/60/120 Hz + thermal throttling
 - **SwiftUI Hub (`native/ui/`, `native/workshop/`)**:
-  - Draggable floating `⚙` gear orb (3s auto-hide with optional always-visible toggle, interactive layout editor, reset defaults)
+  - Draggable floating `⚙` gear orb (shown after every tap, after a three-finger tap, or always; interactive layout editor, reset defaults)
   - Live touch quick settings: Tap-to-Lift card play, Re-tap action (put down / play / nothing), Lift height (`0..100%`), Two-finger Right-click inspect, Hide enemy intent tooltip while targeting, FPS tier (`30/60/120`), Thermal guard, Optional `F1/Tab/Esc/RMB/Keyboard` mod shortcut bar
   - App language: English or Simplified Chinese, or follow the system (`native/l10n/`; add a language with a new `<code>.lproj/Localizable.strings`, checked by `scripts/check_l10n.py`)
   - **Mods**: Mod list (`ModTheSpire.json`), cover art, Workshop ID filtering, AutoCompat diagnostic reports, Crash Sentinel quarantine inspection & release, archive import (`Inbox` + Files picker)
