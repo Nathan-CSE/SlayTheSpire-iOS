@@ -8,6 +8,13 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.glutils.GLVersion;
 
 public class GdxSdlGraphics implements Graphics {
+    /**
+     * Longest time one frame may report. Deliberately not a round number: in Fast Mode an event shows its
+     * options once a 0.1s countdown drops below zero, so a slow frame of exactly 0.1s stops it at zero
+     * and the options never appear.
+     */
+    private static final float MAX_FRAME_SECONDS = 0.0987f;
+
     private final GdxSdlGL20 gl20;
     private GLVersion glVersion;
     private int width;
@@ -42,9 +49,13 @@ public class GdxSdlGraphics implements Graphics {
         }
     }
 
+    public static float frameSeconds(long elapsedNs) {
+        return Math.min(elapsedNs / 1_000_000_000.0f, MAX_FRAME_SECONDS);
+    }
+
     public void updateFrameTimings() {
         long now = System.nanoTime();
-        deltaTime = Math.min((now - lastFrameNs) / 1_000_000_000.0f, 0.1f);
+        deltaTime = frameSeconds(now - lastFrameNs);
         lastFrameNs = now;
         frameId++;
         fpsFrames++;

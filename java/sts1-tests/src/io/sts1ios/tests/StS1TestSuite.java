@@ -24,6 +24,7 @@ import io.sts1ios.compat.TouchCardPlayPatches;
 import io.sts1ios.gdx.FragmentShaderCompat;
 import io.sts1ios.gdx.GdxSdlFiles;
 import io.sts1ios.gdx.GdxSdlGL20;
+import io.sts1ios.gdx.GdxSdlGraphics;
 import javassist.ClassPool;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
@@ -66,6 +67,7 @@ public final class StS1TestSuite {
         testFragmentShaderCompat();
         testGdxSdlGL20DirectBufferMarshaling();
         testGdxFilePathNormalization();
+        testSlowFramesFinishGameCountdowns();
         testTouchAndDisplayCompat();
         testTapToLift();
         testTextEntry();
@@ -228,6 +230,28 @@ public final class StS1TestSuite {
                 "copyBackIfNonDirect ShortBuffer readback failed");
 
         pass("GdxSdlGL20 non-direct & dual-buffer direct marshaling/readback");
+    }
+
+    /** Same countdown as the game's AbstractEvent.update, which shows an event's options when it ends. */
+    private static boolean countdownEnds(float waitTimer, float frame) {
+        for (int i = 0; i < 1000; i++) {
+            if (waitTimer > 0.0f) {
+                waitTimer -= frame;
+                if (waitTimer < 0.0f) return true;
+            }
+        }
+        return false;
+    }
+
+    private static void testSlowFramesFinishGameCountdowns() {
+        check(!countdownEnds(0.1f, 0.1f), "A frame of exactly 0.1s should reproduce the missing options");
+        float slow = GdxSdlGraphics.frameSeconds(3_000_000_000L);
+        check(slow > 0.05f && slow <= 0.1f, "A long stall should still be capped: " + slow);
+        for (float start : new float[] {0.1f, 0.125f, 0.2f, 0.25f, 0.3f, 0.5f, 1.0f, 1.5f}) {
+            check(countdownEnds(start, slow), "Slow frames must not stop a " + start + "s countdown at exactly zero");
+        }
+        check(Math.abs(GdxSdlGraphics.frameSeconds(16_666_667L) - 1f / 60f) < 1e-6f, "Normal frames keep their real length");
+        pass("Slow frames can't leave an event without its options");
     }
 
     private static void testGdxFilePathNormalization() throws Exception {
