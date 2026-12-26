@@ -21,6 +21,7 @@ public final class GdxSdlNatives {
         public boolean twoFingerInspect = true;
         public String inspectGesture = "doubleTap"; // doubleTap | hold
         public boolean hideEnemyPanelWhileTargeting = true;
+        public boolean showTapDot = true;
         public int targetFpsMode = 0;
         public boolean autoThermalGuard = true;
         public String renderResolutionMode = "native";
@@ -104,6 +105,7 @@ public final class GdxSdlNatives {
         System.setProperty("sts1.touch.card_retap_action", retap);
         System.setProperty("sts1.touch.inspect_gesture", "hold".equals(cfg.inspectGesture) ? "hold" : "doubleTap");
         System.setProperty("sts1.touch.hide_enemy_intent", String.valueOf(cfg.hideEnemyPanelWhileTargeting));
+        System.setProperty("sts1.touch.show_tap_dot", String.valueOf(cfg.showTapDot));
     }
 
     // Called from native C when user modifies Quick Settings in SwiftUI

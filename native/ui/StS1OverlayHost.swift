@@ -71,6 +71,8 @@ struct StS1TouchConfigJSON: Codable, Equatable {
     // Decodable rejects a missing non-optional key, and loadConfig would then reset every setting.
     // nil means the default (100). Read by native/sts1_host.m at launch.
     var safeAreaPercent: Int?
+    // The game's own dot where you tap. nil means shown, as in the original game.
+    var showTapDot: Bool?
     var effectiveSafeAreaPercent: Int { min(max(safeAreaPercent ?? 100, 0), 100) }
     // Same idea for the edge opposite the Island, whose rounded corners clip corner UI. nil means 40.
     var cornerInsetPercent: Int?
@@ -786,6 +788,10 @@ private struct StS1QuickSettingsView: View {
                     Toggle(L("Hide enemy info pop-ups while aiming a card"), isOn: Binding(
                         get: { hud.config.hideEnemyPanelWhileTargeting },
                         set: { hud.config.hideEnemyPanelWhileTargeting = $0; hud.saveConfig() }
+                    ))
+                    Toggle(L("Show a dot where you tap"), isOn: Binding(
+                        get: { hud.config.showTapDot ?? true },
+                        set: { hud.config.showTapDot = $0; hud.saveConfig() }
                     ))
                 } header: {
                     Text(L("Touch and card play"))

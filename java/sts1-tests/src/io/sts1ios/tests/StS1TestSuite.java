@@ -78,6 +78,7 @@ public final class StS1TestSuite {
         testAutoCompatRewriterAndCache();
         testSystemClassLoaderAndModInfo();
         testDesktopJarShadersAndMtsScanIfPresent();
+        testTapDot();
         testL10n();
         System.out.println("=== ALL TESTS PASSED (" + passed + " suites) ===");
     }
@@ -536,6 +537,27 @@ public final class StS1TestSuite {
             deleteRecursive(dir);
         }
         pass("SaveRescueAndMemoryPatches .bak auto-recovery");
+    }
+
+    private static void testTapDot() {
+        boolean touch = com.megacrit.cardcrawl.core.Settings.isTouchScreen;
+        io.sts1ios.gdx.GdxSdlNatives.TouchConfig cfg = new io.sts1ios.gdx.GdxSdlNatives.TouchConfig();
+        com.megacrit.cardcrawl.core.GameCursor cursor = new com.megacrit.cardcrawl.core.GameCursor();
+        try {
+            com.megacrit.cardcrawl.core.Settings.isTouchScreen = true;
+            cursor.color.a = 0.7f;
+            io.sts1ios.gdx.GdxSdlNatives.applyTouchConfigToSystemProperties(cfg);
+            io.sts1ios.compat.TapDotPatches.RenderPatch.Prefix(cursor);
+            check(cursor.color.a == 0.7f, "The tap dot should show by default");
+            cfg.showTapDot = false;
+            io.sts1ios.gdx.GdxSdlNatives.applyTouchConfigToSystemProperties(cfg);
+            io.sts1ios.compat.TapDotPatches.RenderPatch.Prefix(cursor);
+            check(cursor.color.a == 0f, "The tap dot should be hidden when turned off");
+        } finally {
+            com.megacrit.cardcrawl.core.Settings.isTouchScreen = touch;
+            System.clearProperty("sts1.touch.show_tap_dot");
+        }
+        pass("The game's tap dot shows by default and can be hidden");
     }
 
     private static void testCrashSentinelCycle() throws Exception {
