@@ -106,24 +106,12 @@ private final class StS1PassthroughWindow: UIWindow {
         if shouldBlockAllTouches() {
             return super.hitTest(point, with: event)
         }
-        // Only capture hits directly inside tagged interactive HUD subviews (SwiftUI hosting layer uses accessibility/hit test)
-        let hit = super.hitTest(point, with: event)
-        if hit === self || hit === root {
-            return nil
-        }
-        // Check if UIHostingView itself received the hit when SwiftUI didn't find a control:
-        // SwiftUI wraps content in internal subviews whose hitTest returns the root hosting view ONLY on non-opaque regions
-        // when ClearBackground allows passthrough, UNLESS we inspect layer opacity / subviews.
-        if let hit, hit.subviews.isEmpty == false && hit.superview === root && hit.backgroundColor == nil {
-            // Check interactive rects registered by HUD items
-            let p = convert(point, to: root)
-            if StS1OverlayHost.shared.containsInteractiveHUDPoint(p) {
-                return hit
-            }
-            return nil
-        }
+        // Decide by the frames the HUD controls register, never by which view UIKit reports.
+        // Since iOS 18, UIHostingController can return its own root view for taps on real SwiftUI buttons,
+        // so treating "hit == root" as empty space made every in-game button dead.
         let p = convert(point, to: root)
-        return StS1OverlayHost.shared.containsInteractiveHUDPoint(p) ? hit : nil
+        guard StS1OverlayHost.shared.containsInteractiveHUDPoint(p) else { return nil }
+        return super.hitTest(point, with: event) ?? root
     }
 }
 
@@ -204,12 +192,14 @@ final class StS1OverlayHost: ObservableObject {
             guard let self else { return false }
             return self.loadingActive || self.fatalTitle != nil || self.showQuickMenu || self.showDiagnostics || self.workshopModalActive || self.isEditingLayout
         }
-        let vc = UIHostingController(rootView: StS1OverlayRootView())
+        let vc = StS1OverlayHostingController(rootView: StS1OverlayRootView())
         vc.view.backgroundColor = .clear
         vc.view.isOpaque = false
         win.rootViewController = vc
         win.isHidden = false
         overlayWindow = win
+        vc.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
+        vc.setNeedsUpdateOfHomeIndicatorAutoHidden()
         scheduleAutoHideIfNeeded()
         startTelemetryTimer()
     }
@@ -318,6 +308,15 @@ final class StS1OverlayHost: ObservableObject {
         liveThermal = (obj["thermal"] as? Int) ?? 0
         controllerConnected = ((obj["controller"] as? Int) ?? 0) != 0
     }
+}
+
+// MARK: - Overlay Hosting Controller
+
+/// The overlay window sits above the game window, so it must also ask iOS to require a second swipe
+/// before leaving the app. Auto-hiding the home indicator can cancel that, so it stays visible (dimmed).
+private final class StS1OverlayHostingController: UIHostingController<StS1OverlayRootView> {
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
+    override var prefersHomeIndicatorAutoHidden: Bool { false }
 }
 
 // MARK: - SwiftUI Overlay Root
