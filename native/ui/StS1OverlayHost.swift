@@ -52,6 +52,12 @@ struct StS1TouchConfigJSON: Codable, Equatable {
     var hotkeyNormY: Double = 0.90
     var hudScale: Double = 1.0
     var hudOpacity: Double = 0.88
+
+    // Optional so config files saved before this setting existed still decode: the synthesized
+    // Decodable rejects a missing non-optional key, and loadConfig would then reset every setting.
+    // nil means the default (100). Read by native/sts1_host.m at launch.
+    var safeAreaPercent: Int?
+    var effectiveSafeAreaPercent: Int { min(max(safeAreaPercent ?? 100, 0), 100) }
 }
 
 // MARK: - C Exports from native/sts1_host.m
@@ -718,6 +724,30 @@ private struct StS1QuickSettingsView: View {
                         ForEach(StS1ResolutionMode.allCases) { m in
                             Text(m.title).tag(m.rawValue)
                         }
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("Keep clear of Dynamic Island")
+                            Spacer()
+                            Text("\(hud.config.effectiveSafeAreaPercent)%")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        Slider(
+                            value: Binding(
+                                get: { Double(hud.config.effectiveSafeAreaPercent) },
+                                set: { hud.config.safeAreaPercent = Int($0.rounded()) }
+                            ),
+                            in: 0...100,
+                            step: 5,
+                            onEditingChanged: { editing in
+                                if !editing { hud.saveConfig() }
+                            }
+                        )
+                        Text("Takes effect the next time the app starts.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
 
                     HStack {

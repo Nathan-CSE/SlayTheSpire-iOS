@@ -678,16 +678,73 @@ void sts1_set_clipboard_text(const char *text) {
 
 @implementation StS1GLViewController
 
+// Share of the Dynamic Island / notch inset to keep the game clear of, 0..100.
+// Read once at launch: the game computes its UI scale from the drawable size only at startup,
+// so changing the size mid-game would misalign the UI. The overlay's slider applies on next launch.
+static int g_safe_area_percent = 100;
+
+static int sts1_read_safe_area_percent(void) {
+    NSString *path = [NSString stringWithFormat:@"%s/sts1_touch_config.json", sts1_documents_path()];
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    if (!data) return 100;
+    id obj = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    if (![obj isKindOfClass:[NSDictionary class]]) return 100;
+    id v = ((NSDictionary *)obj)[@"safeAreaPercent"];
+    if (![v isKindOfClass:[NSNumber class]]) return 100;
+    int pct = [(NSNumber *)v intValue];
+    return pct < 0 ? 0 : (pct > 100 ? 100 : pct);
+}
+
 - (void)loadView {
-    StS1GLView *v = [[StS1GLView alloc] initWithFrame:UIScreen.mainScreen.bounds];
-    v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    self.view = v;
+    g_safe_area_percent = sts1_read_safe_area_percent();
+    UIView *container = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    container.backgroundColor = UIColor.blackColor;
+    container.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    StS1GLView *v = [[StS1GLView alloc] initWithFrame:container.bounds];
+    [container addSubview:v];
+    self.view = container;
     g_gl_view = v;
+}
+
+/// Insets only the edge with the sensor housing (Dynamic Island or notch). iOS reports equal
+/// left/right insets in landscape, but the housing is on one side only, so insetting both wastes width.
+- (UIEdgeInsets)gameInsets {
+    UIEdgeInsets safe = self.view.safeAreaInsets;
+    UIEdgeInsets out = UIEdgeInsetsZero;
+    CGFloat k = (CGFloat)g_safe_area_percent / 100.0;
+    UIInterfaceOrientation o = self.view.window.windowScene.interfaceOrientation;
+    switch (o) {
+        case UIInterfaceOrientationLandscapeRight: out.left = safe.left * k; break;   // housing on the left
+        case UIInterfaceOrientationLandscapeLeft: out.right = safe.right * k; break;  // housing on the right
+        case UIInterfaceOrientationPortrait: out.top = safe.top * k; break;
+        case UIInterfaceOrientationPortraitUpsideDown: out.bottom = safe.bottom * k; break;
+        default: break;
+    }
+    // Whole points keep the drawable size stable when the phone flips between the two landscapes.
+    out.left = round(out.left); out.right = round(out.right);
+    out.top = round(out.top); out.bottom = round(out.bottom);
+    return out;
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGRect frame = UIEdgeInsetsInsetRect(self.view.bounds, [self gameInsets]);
+    if (!CGRectEqualToRect(g_gl_view.frame, frame)) {
+        g_gl_view.frame = frame;
+        sts1_host_logf("safe_area pct=%d container=%.0fx%.0f game=%.0f,%.0f %.0fx%.0f",
+                       g_safe_area_percent, self.view.bounds.size.width, self.view.bounds.size.height,
+                       frame.origin.x, frame.origin.y, frame.size.width, frame.size.height);
+    }
+}
+
+- (void)viewSafeAreaInsetsDidChange {
+    [super viewSafeAreaInsetsDidChange];
+    [self.view setNeedsLayout];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
-    [self.view becomeFirstResponder];
+    [g_gl_view becomeFirstResponder];
     static const void *kHingeKey = &kHingeKey;
     if (!objc_getAssociatedObject(self.view, kHingeKey)) {
         objc_setAssociatedObject(self.view, kHingeKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1179,6 +1236,13 @@ static void sts1_install_controller_observers(void) {
     self.window = win;
     g_main_window = win;
     [win makeKeyAndVisible];
+    // Lay out now so the first drawable size the game reads already excludes the safe-area strip.
+    [win layoutIfNeeded];
+    if (g_gl_view && !CGSizeEqualToSize(g_gl_view.bounds.size, CGSizeZero)) {
+        g_view_points = g_gl_view.bounds.size;
+        g_drawable_w = (int)llround(g_view_points.width * g_display_scale);
+        g_drawable_h = (int)llround(g_view_points.height * g_display_scale);
+    }
 
     sts1_host_logf("scene_connect screen=%dx%d scene=%.1fx%.1f win=%.1fx%.1f view=%.1fx%.1f scale=%.2f maxFps=%ld",
                    g_drawable_w, g_drawable_h,
