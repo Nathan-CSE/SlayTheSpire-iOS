@@ -16,8 +16,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 L10N = ROOT / "native" / "l10n"
 SOURCES = [(ROOT / "native", ("*.swift", "*.m", "*.c")), (ROOT / "java", ("*.java",))]
-# Language names written in their own script, on purpose.
+# Language names written in their own script, on purpose, and test fixtures.
 HAN_ALLOWED = {"native/workshop/SwiftSteam/Library/SteamAppInfo.swift"}
+HAN_ALLOWED_DIRS = ("java/sts1-tests/",)
 # The Chinese counting unit, used only when the UI language is Chinese.
 HAN_ALLOWED_LINES = {'? (10_000, "万")'}
 
@@ -65,7 +66,7 @@ def main():
                     for rx in CALLS:
                         for m in rx.finditer(code):
                             keys.setdefault(m.group(1), f"{rel}:{no}")
-                    if rel in HAN_ALLOWED or code.strip() in HAN_ALLOWED_LINES:
+                    if rel in HAN_ALLOWED or rel.startswith(HAN_ALLOWED_DIRS) or code.strip() in HAN_ALLOWED_LINES:
                         continue
                     for m in LITERAL.finditer(code):
                         if HAN.search(m.group(1)):
