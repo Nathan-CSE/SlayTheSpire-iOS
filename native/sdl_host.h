@@ -51,7 +51,7 @@ void sts1_inject_mouse_button(int gdx_button, int down, float norm_x, float norm
 
 // Hook into Swift overlay host (implemented in StS1OverlayHost.swift via @_cdecl)
 extern void sts1_swift_attach_scene(void *window_scene_ptr) __attribute__((weak));
-extern void sts1_swift_notify_screen_tap(void) __attribute__((weak));
+extern void sts1_swift_notify_screen_tap(int32_t fingers_down) __attribute__((weak));
 extern void sts1_swift_notify_controller_state(int connected) __attribute__((weak));
 extern void sts1_swift_show_alert(const char *title, const char *message) __attribute__((weak));
 

@@ -34,7 +34,11 @@
 "Auto-adapt older mods and apply iOS fixes" = "自动适配老版本模组与 iOS 兼容修复";
 "Auto-adapted" = "已自动适配";
 "Auto-compat and Workshop settings" = "自动兼容与创意工坊设置";
-"Auto-hide the settings gear (tap the screen to show it for 3 s)" = "自动隐藏设置齿轮（点击屏幕显示 3 秒）";
+"Show the settings button" = "显示设置按钮";
+"After every tap" = "每次点按后";
+"After a three-finger tap" = "三指轻点后";
+"Always" = "始终显示";
+"The settings button hides again after 3 seconds. It always shows for 10 seconds when the game starts." = "设置按钮会在 3 秒后再次隐藏。游戏启动时始终显示 10 秒。";
 "Auto-rewrite skipped: %@" = "自动重写跳过: %@";
 "AutoCompat cache hit (%@)" = "命中 AutoCompat 缓存 (%@)";
 "AutoCompat is off; loaded unchanged" = "AutoCompat 已关闭，按原包加载";

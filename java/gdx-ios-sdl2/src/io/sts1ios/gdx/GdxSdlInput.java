@@ -31,6 +31,8 @@ public class GdxSdlInput implements Input {
     private long twoFingerStartMs;
     private int finger0DownX, finger0DownY;
     private int finger1DownX, finger1DownY;
+    // Three fingers show the app's settings button, so the game ignores them until all are lifted
+    private boolean ignoreUntilLifted;
 
     // One-frame latch for LWJGL Mouse.isButtonDown() / InputHelper
     private volatile boolean syntheticRightHold;
@@ -90,6 +92,16 @@ public class GdxSdlInput implements Input {
                 pointerButton[ptr] = btn;
                 if (!wasDown) activeFingerCount++;
 
+                if (activeFingerCount >= 3 || ignoreUntilLifted) {
+                    ignoreUntilLifted = true;
+                    twoFingerCandidate = false;
+                    if (buttonsPressed[Buttons.LEFT]) {
+                        buttonsPressed[Buttons.LEFT] = false;
+                        if (processor != null) processor.touchUp(touchX[0], touchY[0], 0, Buttons.LEFT);
+                    }
+                    continue;
+                }
+
                 if (twoFingerEnabled && activeFingerCount == 1 && ptr == 0) {
                     finger0DownX = px;
                     finger0DownY = py;
@@ -125,6 +137,11 @@ public class GdxSdlInput implements Input {
                 int releaseBtn = btn != 0 ? btn : pointerButton[ptr];
                 pointerButton[ptr] = 0;
 
+                if (ignoreUntilLifted) {
+                    if (activeFingerCount == 0) ignoreUntilLifted = false;
+                    continue;
+                }
+
                 if (twoFingerCandidate && activeFingerCount <= 1) {
                     long elapsed = System.currentTimeMillis() - twoFingerStartMs;
                     if (elapsed < 380L) {
@@ -154,6 +171,7 @@ public class GdxSdlInput implements Input {
                 deltaY[ptr] += (py - touchY[ptr]);
                 touchX[ptr] = px;
                 touchY[ptr] = py;
+                if (ignoreUntilLifted) continue;
                 if (twoFingerCandidate) {
                     if (ptr == 0 && Math.hypot(px - finger0DownX, py - finger0DownY) > w * 0.045f) {
                         twoFingerCandidate = false;
