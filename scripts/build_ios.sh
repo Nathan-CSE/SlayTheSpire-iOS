@@ -126,6 +126,7 @@ echo "::group::Link SlayTheSpire Mach-O binary"
     -Wl,-u,_sts1_swift_notify_controller_state \
     -Wl,-u,_sts1_swift_set_loading_progress \
     -Wl,-u,_sts1_swift_show_fatal_error \
+    -Wl,-u,_sts1_swift_prepare_saves \
     "${OBJS[@]}" \
     -Wl,-force_load,"$JVM_DIR/lib/libOpenJDK.a" \
     -Wl,-force_load,"$DEPS_DIR/lib/libgdx_ios_native.a" \

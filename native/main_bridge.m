@@ -231,6 +231,9 @@ static void *sts1_jvm_thread_entry(void *unused) {
             return NULL;
         }
 
+        // Before any Java runs: the game must not have the old saves in memory.
+        if (sts1_swift_prepare_saves) sts1_swift_prepare_saves();
+
         if (sts1_swift_set_loading_progress) {
             sts1_swift_set_loading_progress(15, sts1_l10n("Starting the OpenJDK Zero runtime..."));
         }

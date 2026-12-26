@@ -105,6 +105,8 @@ jobs:
         with:
           name: sts1-deps-ios
           path: build/deps-ios
+      - name: Test cloud save sync rules
+        run: bash scripts/test_save_sync.sh
       - name: Build iOS Mach-O binary & package shell IPA
         run: |
           chmod +x scripts/build_ios.sh

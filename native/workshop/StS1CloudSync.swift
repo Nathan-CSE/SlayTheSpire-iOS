@@ -639,21 +639,14 @@ enum CloudSyncScope: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .all: return L("All saves and settings")
-        case .preferences: return L("Preferences and unlocks (preferences)")
+        case .all: return L("All saves")
+        case .preferences: return L("Progress and unlocks (preferences)")
         case .saves: return L("Runs in progress (saves/runs)")
         }
     }
 }
 
-enum CloudFileDiffStatus: String, Sendable {
-    case synced
-    case cloudNewer
-    case localNewer
-    case cloudOnly
-    case localOnly
-    case conflict
-
+extension CloudFileDiffStatus {
     var label: String {
         switch self {
         case .synced: return L("Synced")
@@ -661,7 +654,9 @@ enum CloudFileDiffStatus: String, Sendable {
         case .localNewer: return L("Local is newer")
         case .cloudOnly: return L("Cloud only")
         case .localOnly: return L("Local only")
-        case .conflict: return L("Close timestamps")
+        case .conflict: return L("Changed on both")
+        case .endedHere: return L("Finished on this device")
+        case .endedElsewhere: return L("Finished on another device")
         }
     }
 
@@ -673,6 +668,7 @@ enum CloudFileDiffStatus: String, Sendable {
         case .cloudOnly: return .blue
         case .localOnly: return .purple
         case .conflict: return .yellow
+        case .endedHere, .endedElsewhere: return .gray
         }
     }
 }
@@ -724,9 +720,29 @@ struct SaveBackupSnapshot: Identifiable, Equatable, Sendable {
     var createdAt: Date
     var fileCount: Int
     var totalBytes: UInt64
+
+    /// A copy of what Steam Cloud held before an upload, not of this device.
+    var isCloudCopy: Bool { SaveSyncRules.isCloudCopy(folderName) }
 }
 
 private enum StS1SaveFileHelper {
+    /// Sync state and downloaded saves waiting for the next launch, outside the shared Documents folder.
+    nonisolated static var syncStore: SaveSyncStore {
+        SaveSyncStore(
+            directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("sts1-cloud-sync", isDirectory: true),
+            sha1: SteamCloudCrypto.sha1
+        )
+    }
+
+    nonisolated static func applyPendingSaves() -> PendingSavesOutcome {
+        syncStore.applyPending(
+            localFiles: { scanLocalSaves().mapValues { (path: $0.relativePath, sha1: $0.sha1) } },
+            resolve: { try localURL(for: $0) },
+            backUp: { _ = try createBackupSnapshot(protecting: $0) }
+        )
+    }
+
     /// iOS StS1 local root: Documents/ containing preferences/, saves/, runs/.
     nonisolated static var saveRootDir: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -844,6 +860,8 @@ private enum StS1SaveFileHelper {
 
         let fileName = lowerParts.last ?? ""
         if excludedFileNames.contains(fileName) { return nil }
+        // Each device keeps its own settings: text size and touch controls differ between phone and PC.
+        if SaveSyncRules.isSettings(normalized) { return nil }
         let dotParts = fileName.split(separator: ".").map(String.init)
         if let ext = dotParts.last, excludedExtensions.contains(ext) {
             return nil
@@ -853,11 +871,6 @@ private enum StS1SaveFileHelper {
         }
 
         return canonicalizeLocalRelativePath(parts.joined(separator: "/"))
-    }
-
-    nonisolated static func isCurrentRunFile(_ relativePath: String) -> Bool {
-        let low = relativePath.lowercased()
-        return low.hasPrefix("saves/") && low.hasSuffix(".autosave")
     }
 
     nonisolated static func classify(_ relativePath: String) -> (isModded: Bool, isHistoryRun: Bool, profileSlot: Int?, title: String) {
@@ -948,55 +961,56 @@ private enum StS1SaveFileHelper {
         return resolved
     }
 
-    nonisolated static func writeLocalSave(relativePath: String, data: Data, modifiedTimestamp: UInt64) throws {
-        let target = try localURL(for: relativePath)
-        let fm = FileManager.default
-        try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: target, options: .atomic)
-        if modifiedTimestamp > 0 {
-            let date = Date(timeIntervalSince1970: TimeInterval(modifiedTimestamp))
-            try? fm.setAttributes([.modificationDate: date], ofItemAtPath: target.path)
+    nonisolated static func createBackupSnapshot(protecting: String? = nil) throws -> SaveBackupSnapshot? {
+        var files: [(path: String, data: Data, modifiedAt: UInt64)] = []
+        for file in scanLocalSaves().values {
+            files.append((file.relativePath, try Data(contentsOf: localURL(for: file.relativePath)), file.modifiedAt))
         }
+        guard !files.isEmpty else { return nil }
+        return try writeSnapshot(files, isCloudCopy: false, protecting: protecting)
     }
 
-    nonisolated static func createBackupSnapshot() throws -> SaveBackupSnapshot? {
-        let locals = scanLocalSaves()
-        guard !locals.isEmpty else { return nil }
-
+    /// Written to a hidden folder and renamed at the end, so an unfinished backup is never listed.
+    nonisolated static func writeSnapshot(_ files: [(path: String, data: Data, modifiedAt: UInt64)],
+                                          isCloudCopy: Bool, protecting: String? = nil) throws -> SaveBackupSnapshot {
         let fm = FileManager.default
         let root = backupsRootDir
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
 
         let now = Date()
-        let baseName = makeBackupFolderFormatter().string(from: now)
+        let baseName = makeBackupFolderFormatter().string(from: now) + (isCloudCopy ? "_cloud" : "")
         var folderName = baseName
         var suffix = 1
         while fm.fileExists(atPath: root.appendingPathComponent(folderName).path) {
             folderName = "\(baseName)_\(suffix)"
             suffix += 1
         }
-        let snapshotDir = root.appendingPathComponent(folderName, isDirectory: true)
-        try fm.createDirectory(at: snapshotDir, withIntermediateDirectories: true)
+        let unfinished = root.appendingPathComponent(".unfinished", isDirectory: true)
+        try? fm.removeItem(at: unfinished)
+        defer { try? fm.removeItem(at: unfinished) }
 
-        var copiedCount = 0
         var copiedBytes: UInt64 = 0
-        for file in locals.values {
-            let src = try localURL(for: file.relativePath)
-            var dst = snapshotDir
-            for part in file.relativePath.split(separator: "/").map(String.init) {
-                dst.appendPathComponent(part, isDirectory: false)
-            }
+        for file in files {
+            guard let safePath = validateSyncableRelativePath(file.path, allowExtraCloudSaves: true) else { continue }
+            let dst = unfinished.appendingPathComponent(safePath)
             try fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try fm.copyItem(at: src, to: dst)
-            copiedCount += 1
-            copiedBytes += file.size
+            try file.data.write(to: dst)
+            if file.modifiedAt > 0 {
+                let date = Date(timeIntervalSince1970: TimeInterval(file.modifiedAt))
+                try? fm.setAttributes([.modificationDate: date], ofItemAtPath: dst.path)
+            }
+            copiedBytes += UInt64(file.data.count)
         }
+        try fm.moveItem(at: unfinished, to: root.appendingPathComponent(folderName, isDirectory: true))
 
-        pruneOldBackups()
+        let names = listBackups().map(\.folderName)
+        for old in SaveSyncRules.backupsToPrune(names, keep: maxKeptBackups, protecting: protecting) {
+            try? fm.removeItem(at: root.appendingPathComponent(old, isDirectory: true))
+        }
         return SaveBackupSnapshot(
             folderName: folderName,
             createdAt: now,
-            fileCount: copiedCount,
+            fileCount: files.count,
             totalBytes: copiedBytes
         )
     }
@@ -1042,19 +1056,12 @@ private enum StS1SaveFileHelper {
         return snapshots.sorted { $0.createdAt > $1.createdAt }
     }
 
-    nonisolated static func restoreBackup(_ snapshot: SaveBackupSnapshot) throws -> Int {
+    /// Prepares a backup to be put in place at the next launch.
+    nonisolated static func stageRestore(_ snapshot: SaveBackupSnapshot) throws -> Int {
         let fm = FileManager.default
         let snapshotDir = backupsRootDir.appendingPathComponent(snapshot.folderName, isDirectory: true)
         guard fm.fileExists(atPath: snapshotDir.path) else {
             throw StS1Workshop.Failure(L("Backup folder not found: %@", snapshot.folderName))
-        }
-
-        // Remove only current syncable save files so settings.save and mod_data/ stay completely untouched.
-        let currentLocals = scanLocalSaves()
-        for file in currentLocals.values {
-            if let url = try? localURL(for: file.relativePath) {
-                try? fm.removeItem(at: url)
-            }
         }
 
         let rootPath = snapshotDir.standardizedFileURL.path
@@ -1067,7 +1074,8 @@ private enum StS1SaveFileHelper {
             throw StS1Workshop.Failure(L("Couldn't read the backup file list."))
         }
 
-        var restored = 0
+        var plan = PendingSaves(files: [])
+        var contents: [Data] = []
         for case let src as URL in enumerator {
             guard let vals = try? src.resourceValues(forKeys: [.isRegularFileKey, .contentModificationDateKey]),
                   vals.isRegularFile == true else { continue }
@@ -1077,20 +1085,43 @@ private enum StS1SaveFileHelper {
             guard let validRel = validateSyncableRelativePath(rel, allowExtraCloudSaves: true) else { continue }
             let data = try Data(contentsOf: src)
             let mtime = UInt64(max((vals.contentModificationDate ?? Date()).timeIntervalSince1970, 0))
-            try writeLocalSave(relativePath: validRel, data: data, modifiedTimestamp: mtime)
-            restored += 1
+            plan.files.append(.init(path: validRel, sha1: SteamCloudCrypto.sha1(data), modifiedAt: mtime))
+            contents.append(data)
         }
-        return restored
+        guard !plan.files.isEmpty else {
+            throw StS1Workshop.Failure(L("Couldn't read the backup file list."))
+        }
+        plan.replacesProgress = true
+        // Copies of the cloud leave out run history, so keep what's here.
+        plan.replacesRunHistory = !snapshot.isCloudCopy
+        plan.forgetsSyncHistory = true
+        plan.restoredBackup = snapshot.folderName
+        try syncStore.stage(plan, contents: contents)
+        return plan.files.count
     }
+}
 
-    nonisolated private static func pruneOldBackups() {
-        let all = listBackups()
-        guard all.count > maxKeptBackups else { return }
-        let fm = FileManager.default
-        for old in all.dropFirst(maxKeptBackups) {
-            try? fm.removeItem(at: backupsRootDir.appendingPathComponent(old.folderName, isDirectory: true))
-        }
+/// Called before the game starts: no Java code is running yet, so nothing can overwrite the saves.
+@_cdecl("sts1_swift_prepare_saves")
+public func sts1_swift_prepare_saves() {
+    // Also moves a login token left by an older version out of Documents before any mod can read it.
+    _ = SteamTokenStore().loadTokens()
+
+    let message: String
+    switch StS1SaveFileHelper.applyPendingSaves() {
+    case .nothing:
+        return
+    case .applied(let count):
+        SteamLog.event("[sts1-cloud] applied pending saves count=\(count)")
+        message = L("Your saves were updated when the app started (%@ files). The previous ones are in the backups below.", count)
+    case .localChanged:
+        SteamLog.event("[sts1-cloud] pending saves dropped: local saves changed")
+        message = L("The last sync wasn't applied, because you kept playing after it. Sync again to choose which saves to keep.")
+    case .failed(let reason):
+        SteamLog.event("[sts1-cloud] pending saves failed: \(reason)")
+        message = L("The downloaded saves couldn't be applied, so your saves on this device weren't changed. Try again.")
     }
+    UserDefaults.standard.set(message, forKey: StS1CloudSyncModel.launchMessageKey)
 }
 
 // MARK: - Steam Cloud Sync Model
@@ -1133,10 +1164,13 @@ final class StS1CloudSyncModel: ObservableObject {
     private var deletedCloudFiles: [String: CloudRemoteFile] = [:]
     private var cachedEncryptionKey: Data?
     private var cloudPathPrefixHint: String = "%GameInstall%"
+    /// Newest game build that has saved to this cloud. Steam's own client sends its build with every upload.
+    private var cloudAppBuildID: UInt64 = 0
     private var activeTask: Task<Void, Never>?
 
     private var steam: StS1SteamAccount { StS1SteamAccount.shared }
 
+    nonisolated static let launchMessageKey = "sts1ios.cloud.launchMessage"
     private static let clientIDDefaultsKey = "sts1ios.cloud.clientID"
 
     private static let transferSession: URLSession = {
@@ -1151,6 +1185,7 @@ final class StS1CloudSyncModel: ObservableObject {
 
     private init() {
         backups = StS1SaveFileHelper.listBackups()
+        hasPendingRestart = StS1SaveFileHelper.syncStore.hasPending
     }
 
     private func stableClientID() -> UInt64 {
@@ -1174,6 +1209,7 @@ final class StS1CloudSyncModel: ObservableObject {
         deletedCloudFiles = [:]
         cachedEncryptionKey = nil
         cloudPathPrefixHint = "%GameInstall%"
+        cloudAppBuildID = 0
         loading = false
         syncing = false
         progressFraction = 0
@@ -1189,6 +1225,10 @@ final class StS1CloudSyncModel: ObservableObject {
 
     func reloadLocalOnly() {
         backups = StS1SaveFileHelper.listBackups()
+        if let message = UserDefaults.standard.string(forKey: Self.launchMessageKey) {
+            UserDefaults.standard.removeObject(forKey: Self.launchMessageKey)
+            lastSyncMessage = message
+        }
     }
 
     // MARK: - Refresh Remote Changelist & Local Diff
@@ -1216,12 +1256,15 @@ final class StS1CloudSyncModel: ObservableObject {
             }
             try Self.check(eresult, context: L("Fetching the cloud save list"))
             let changelist = try CCloud_GetAppFileChangelist_Response.deserialize(from: body)
+            guard !changelist.isOnlyDelta else {
+                throw StS1Workshop.Failure(L("Steam sent an incomplete list of cloud saves. Try again later."))
+            }
 
             // 3. Fetch quota usage (best-effort; do not fail refresh if unavailable)
             let quotaReq = CCloud_ClientGetAppQuotaUsage_Request(appID: StS1Workshop.appID)
             if let (qRes, qBody) = try? await steam.workshopCall(.cloudClientGetAppQuotaUsage, timeout: 15, body: { _ in
                 quotaReq.serialize()
-            }), qRes == 1 || qRes == 0,
+            }), qRes == 1,
                let parsedQuota = try? CloudQuotaInfo.deserialize(from: qBody) {
                 quota = parsedQuota
             }
@@ -1240,13 +1283,13 @@ final class StS1CloudSyncModel: ObservableObject {
             let (localMap, snapshotList) = await localTask.value
             backups = snapshotList
             if entries.isEmpty && !localMap.isEmpty {
-                rebuildEntries(changelist: CCloud_GetAppFileChangelist_Response(), localMap: localMap)
+                rebuildEntries(changelist: CCloud_GetAppFileChangelist_Response(), localMap: localMap, remembers: false)
             }
             report(error, context: L("Refreshing cloud save status"))
         }
     }
 
-    private func rebuildEntries(changelist: CCloud_GetAppFileChangelist_Response, localMap: [String: LocalSaveFile]) {
+    private func rebuildEntries(changelist: CCloud_GetAppFileChangelist_Response, localMap: [String: LocalSaveFile], remembers: Bool = true) {
         var activeCloud: [String: CloudRemoteFile] = [:]
         var deletedCloud: [String: CloudRemoteFile] = [:]
         var detectedPrefix = ""
@@ -1319,8 +1362,12 @@ final class StS1CloudSyncModel: ObservableObject {
         }
 
         cloudPathPrefixHint = detectedPrefix
+        cloudAppBuildID = changelist.appBuildIDHWM
         deletedCloudFiles = deletedCloud
 
+        let account = steam.workshopAccountID
+        let oldBase = StS1SaveFileHelper.syncStore.loadBase(account: account)
+        var base = oldBase
         let allKeys = Set(localMap.keys).union(activeCloud.keys)
         var built: [CloudFileEntry] = []
         built.reserveCapacity(allKeys.count)
@@ -1332,25 +1379,15 @@ final class StS1CloudSyncModel: ObservableObject {
             let cloudName = cloud?.cloudFilename ?? (cloudPathPrefixHint + relPath)
             let info = StS1SaveFileHelper.classify(relPath)
 
-            let status: CloudFileDiffStatus
-            switch (local, cloud) {
-            case let (l?, c?):
-                if l.sha1 == c.sha1 {
-                    status = .synced
-                } else if c.timestamp > l.modifiedAt + 3 {
-                    status = .cloudNewer
-                } else if l.modifiedAt > c.timestamp + 3 {
-                    status = .localNewer
-                } else {
-                    status = .conflict
-                }
-            case (nil, _?):
-                status = .cloudOnly
-            case (_?, nil):
-                status = .localOnly
-            case (nil, nil):
-                continue
-            }
+            guard let status = SaveSyncRules.status(
+                path: relPath,
+                local: local?.sha1,
+                localModified: local?.modifiedAt ?? 0,
+                cloud: cloud?.sha1,
+                cloudDeletedAt: deletedCloud[key]?.timestamp,
+                base: base[key]
+            ) else { continue }
+            if status == .synced { base[key] = local?.sha1 }
 
             built.append(CloudFileEntry(
                 relativePath: relPath,
@@ -1365,6 +1402,11 @@ final class StS1CloudSyncModel: ObservableObject {
             ))
         }
 
+        if remembers {
+            for key in base.keys where !allKeys.contains(key) { base[key] = nil }
+            if base != oldBase { try? StS1SaveFileHelper.syncStore.saveBase(base, account: account) }
+        }
+
         entries = built.sorted { lhs, rhs in
             if lhs.isModded != rhs.isModded { return !lhs.isModded && rhs.isModded }
             if lhs.isHistoryRun != rhs.isHistoryRun { return !lhs.isHistoryRun && rhs.isHistoryRun }
@@ -1377,98 +1419,85 @@ final class StS1CloudSyncModel: ObservableObject {
 
     // MARK: - Sync Actions
 
-    /// Smart two-way sync:
-    /// - Downloads cloudOnly + cloudNewer (after automatic local backup)
-    /// - Uploads localOnly + localNewer in one Steam Cloud upload batch
-    /// - Leaves ambiguous near-simultaneous conflicts untouched and reports them clearly
+    /// Smart two-way sync: transfers what changed on one side since the last sync.
+    /// If progress changed on both sides it transfers nothing and asks for a pull or an upload.
     func syncSmart(scope: CloudSyncScope) {
         startOperation { [weak self] in
             guard let self else { return }
             try await self.refreshForOperation(strict: true)
             let scoped = self.entries.filter { $0.matches(scope: scope) }
-            let toDownload = scoped.filter { $0.status == .cloudOnly || $0.status == .cloudNewer }
-            let toUpload = scoped.filter { $0.status == .localOnly || $0.status == .localNewer }
-            let conflicts = scoped.filter { $0.status == .conflict }
+            let plan = SaveSyncRules.smartPlan(scoped.map { (path: $0.relativePath, status: $0.status) })
 
+            if plan.needsChoice {
+                self.lastSyncMessage = L("This device and Steam Cloud have different progress, so nothing was changed. Choose “Pull from cloud” to keep the cloud's saves, or “Upload to cloud” to keep the ones on this device.")
+                SteamLog.event("[sts1-cloud] smart sync needs a choice scope=\(scope.rawValue)")
+                return
+            }
+            let downloads = Set(plan.download), uploads = Set(plan.upload)
+            let toDownload = scoped.filter { downloads.contains($0.relativePath) }
+            let toUpload = scoped.filter { uploads.contains($0.relativePath) }
             if toDownload.isEmpty && toUpload.isEmpty {
-                if conflicts.isEmpty {
-                    self.lastSyncMessage = L("“%@” is fully in sync; nothing to transfer.", scope.title)
-                } else {
-                    self.lastSyncMessage = L("Found %@ differing files with close modified times. Choose “Pull from cloud” or “Upload to cloud” yourself.", conflicts.count)
-                }
+                self.lastSyncMessage = L("“%@” is fully in sync; nothing to transfer.", scope.title)
                 return
             }
 
-            var downloaded = 0
+            let compared = Dictionary(uniqueKeysWithValues: self.entries.compactMap { entry in
+                entry.local.map { (entry.relativePath.lowercased(), $0.sha1) }
+            })
+            let total = toDownload.count + toUpload.count
+            let files = try await self.downloadEntries(toDownload, totalWork: total, completedOffset: 0)
             var uploaded = 0
-            var backedUp = false
-
-            if !toDownload.isEmpty {
-                backedUp = try await self.createAutoBackupIfNeeded()
-                downloaded = try await self.downloadEntries(toDownload, totalWork: toDownload.count + toUpload.count, completedOffset: 0)
-            }
-
             if !toUpload.isEmpty {
-                uploaded = try await self.uploadEntries(toUpload, totalWork: toDownload.count + toUpload.count, completedOffset: downloaded)
+                uploaded = try await self.uploadEntries(toUpload, totalWork: total, completedOffset: files.count)
             }
-
-            if downloaded > 0 {
-                self.hasPendingRestart = true
+            if !files.isEmpty {
+                try self.stage(files, deletes: [], expectedLocal: compared)
             }
 
             try? await self.refreshForOperation(strict: false)
+            guard !files.isEmpty || uploaded > 0 else {
+                self.lastSyncMessage = L("“%@” is fully in sync; nothing to transfer.", scope.title)
+                return
+            }
             var parts: [String] = []
-            if downloaded > 0 { parts.append(L("downloaded %@", downloaded)) }
+            if !files.isEmpty { parts.append(L("downloaded %@", files.count)) }
             if uploaded > 0 { parts.append(L("uploaded %@", uploaded)) }
-            if backedUp { parts.append(L("backed up local saves before overwriting")) }
-            if !conflicts.isEmpty { parts.append(L("skipped %@ files with close timestamps", conflicts.count)) }
-            self.lastSyncMessage = L("Smart sync finished: %@.", parts.joined(separator: L(", ")))
-            SteamLog.event("[sts1-cloud] smart sync done scope=\(scope.rawValue) down=\(downloaded) up=\(uploaded) conflicts=\(conflicts.count)")
+            var message = L("Smart sync finished: %@.", parts.joined(separator: L(", ")))
+            if !files.isEmpty { message += " " + L("Fully quit and reopen the game now to load the downloaded saves.") }
+            self.lastSyncMessage = message
+            SteamLog.event("[sts1-cloud] smart sync done scope=\(scope.rawValue) down=\(files.count) up=\(uploaded)")
         }
     }
 
-    /// Pulls all active cloud files in scope onto iOS (creates automatic local backup first).
+    /// Downloads every cloud file in scope that differs. They replace the local ones at the next launch.
     func pullFromCloud(scope: CloudSyncScope) {
         startOperation { [weak self] in
             guard let self else { return }
             try await self.refreshForOperation(strict: true)
             let scoped = self.entries.filter { $0.matches(scope: scope) }
             let toDownload = scoped.filter { $0.cloud != nil && $0.status != .synced }
-            let staleCurrentRuns = scoped.filter { entry in
-                guard entry.cloud == nil, let local = entry.local,
-                      StS1SaveFileHelper.isCurrentRunFile(entry.relativePath),
-                      let deleted = self.deletedCloudFiles[entry.id] else {
-                    return false
-                }
-                return deleted.timestamp > local.modifiedAt + 3
-            }
+            // Includes a run finished on another device but continued here: the cloud's version was chosen.
+            let endedRuns = scoped.filter {
+                $0.status == .endedElsewhere || ($0.status == .conflict && $0.cloud == nil)
+            }.map(\.relativePath)
 
-            if toDownload.isEmpty && staleCurrentRuns.isEmpty {
+            if toDownload.isEmpty && endedRuns.isEmpty {
                 self.lastSyncMessage = L("“%@” already matches the cloud; nothing to pull.", scope.title)
                 return
             }
 
-            let backedUp = try await self.createAutoBackupIfNeeded()
-            let downloaded = try await self.downloadEntries(toDownload, totalWork: max(toDownload.count, 1), completedOffset: 0)
-
-            var clearedStaleRuns = 0
-            for stale in staleCurrentRuns {
-                if let url = try? StS1SaveFileHelper.localURL(for: stale.relativePath) {
-                    try? FileManager.default.removeItem(at: url)
-                    clearedStaleRuns += 1
-                }
+            let files = try await self.downloadEntries(toDownload, totalWork: max(toDownload.count, 1), completedOffset: 0)
+            guard !files.isEmpty || !endedRuns.isEmpty else {
+                self.lastSyncMessage = L("“%@” already matches the cloud; nothing to pull.", scope.title)
+                return
             }
+            try self.stage(files, deletes: endedRuns, expectedLocal: nil)
 
-            if downloaded > 0 || clearedStaleRuns > 0 {
-                self.hasPendingRestart = true
-            }
-
-            try? await self.refreshForOperation(strict: false)
-            var parts: [String] = [L("Pulled %@ files from Steam Cloud", downloaded)]
-            if clearedStaleRuns > 0 { parts.append(L("cleared %@ runs that already ended in the cloud", clearedStaleRuns)) }
-            if backedUp { parts.append(L("previous local saves were backed up")) }
-            self.lastSyncMessage = parts.joined(separator: L(", ")) + L(". Restart the game to load the latest progress.")
-            SteamLog.event("[sts1-cloud] pull done scope=\(scope.rawValue) down=\(downloaded) clearedRuns=\(clearedStaleRuns)")
+            var parts: [String] = [L("Pulled %@ files from Steam Cloud", files.count)]
+            if !endedRuns.isEmpty { parts.append(L("cleared %@ runs that already ended in the cloud", endedRuns.count)) }
+            self.lastSyncMessage = parts.joined(separator: L(", ")) + ". "
+                + L("Fully quit and reopen the game now to load the downloaded saves.")
+            SteamLog.event("[sts1-cloud] pull staged scope=\(scope.rawValue) down=\(files.count) endedRuns=\(endedRuns.count)")
         }
     }
 
@@ -1478,7 +1507,7 @@ final class StS1CloudSyncModel: ObservableObject {
             guard let self else { return }
             try await self.refreshForOperation(strict: true)
             let scoped = self.entries.filter { $0.matches(scope: scope) }
-            let toUpload = scoped.filter { $0.local != nil && $0.status != .synced }
+            let toUpload = scoped.filter { $0.local != nil && $0.status != .synced && $0.status != .endedElsewhere }
             let skipped = scoped.filter { $0.local != nil && $0.status == .synced }.count
 
             if toUpload.isEmpty {
@@ -1497,31 +1526,39 @@ final class StS1CloudSyncModel: ObservableObject {
         }
     }
 
-    /// Restores a previously created automatic local save backup.
+    /// Restores a backup at the next launch.
     func restoreBackup(_ snapshot: SaveBackupSnapshot) {
         startOperation { [weak self] in
             guard let self else { return }
-            self.progressLabel = L("Backing up current saves and restoring %@…", snapshot.folderName)
             self.progressFraction = 0.4
-            let restoredCount: Int = try await Task.detached(priority: .userInitiated) {
-                _ = try? StS1SaveFileHelper.createBackupSnapshot()
-                return try StS1SaveFileHelper.restoreBackup(snapshot)
+            let count: Int = try await Task.detached(priority: .userInitiated) {
+                try StS1SaveFileHelper.stageRestore(snapshot)
             }.value
-            self.progressFraction = 1.0
             self.hasPendingRestart = true
-            self.backups = StS1SaveFileHelper.listBackups()
-            if self.steam.workshopReady {
-                try? await self.refreshForOperation(strict: false)
-            }
-            self.lastSyncMessage = L("Restored %@ save files from the local backup. Fully quit and restart the game for them to take effect.", restoredCount)
-            SteamLog.event("[sts1-cloud] restored backup \(snapshot.folderName) count=\(restoredCount)")
+            self.lastSyncMessage = L("The backup is ready (%@ files). Fully quit and reopen the game now to restore it.", count)
+            SteamLog.event("[sts1-cloud] restore staged \(snapshot.folderName) count=\(count)")
         }
+    }
+
+    private func stage(_ files: [DownloadedSave], deletes: [String], expectedLocal: [String: Data]?) throws {
+        var plan = PendingSaves(files: files.map {
+            .init(path: $0.path, sha1: SteamCloudCrypto.sha1($0.data), modifiedAt: $0.modifiedAt)
+        })
+        plan.deletes = deletes
+        plan.expectedLocal = expectedLocal
+        plan.account = steam.workshopAccountID
+        try StS1SaveFileHelper.syncStore.stage(plan, contents: files.map(\.data))
+        hasPendingRestart = true
     }
 
     // MARK: - Internal Transfer Engine
 
     private func startOperation(_ body: @escaping @MainActor () async throws -> Void) {
         guard !isBusy else { return }
+        guard !StS1SaveFileHelper.syncStore.hasPending else {
+            error = L("Downloaded saves are waiting. Fully quit and reopen the game first, so they can be put in place.")
+            return
+        }
         activeTask?.cancel()
         activeTask = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -1563,6 +1600,9 @@ final class StS1CloudSyncModel: ObservableObject {
             }
             try Self.check(eresult, context: L("Fetching the cloud save list"))
             let changelist = try CCloud_GetAppFileChangelist_Response.deserialize(from: body)
+            guard !changelist.isOnlyDelta else {
+                throw StS1Workshop.Failure(L("Steam sent an incomplete list of cloud saves. Try again later."))
+            }
             let (localMap, snapshotList) = await localTask.value
             changeNumber = changelist.currentChangeNumber
             backups = snapshotList
@@ -1574,19 +1614,38 @@ final class StS1CloudSyncModel: ObservableObject {
         let quotaReq = CCloud_ClientGetAppQuotaUsage_Request(appID: StS1Workshop.appID)
         if let (qRes, qBody) = try? await steam.workshopCall(.cloudClientGetAppQuotaUsage, timeout: 15, body: { _ in
             quotaReq.serialize()
-        }), qRes == 1 || qRes == 0,
+        }), qRes == 1,
            let parsedQuota = try? CloudQuotaInfo.deserialize(from: qBody) {
             quota = parsedQuota
         }
     }
 
-    private func createAutoBackupIfNeeded() async throws -> Bool {
-        progressLabel = L("Backing up current local saves…")
-        let snap = try await Task.detached(priority: .userInitiated) {
-            try StS1SaveFileHelper.createBackupSnapshot()
+    /// Keeps a copy of the cloud's progress before an upload replaces any of it.
+    /// Run history is only ever added to, so it isn't copied.
+    private func backUpCloud(before items: [CloudFileEntry]) async throws {
+        guard items.contains(where: { $0.cloud != nil }) else { return }
+        let inCloud = entries.filter { $0.cloud != nil && !$0.isHistoryRun }
+        guard !inCloud.isEmpty else { return }
+        progressLabel = L("Backing up the cloud's saves first…")
+
+        var files: [(path: String, data: Data, modifiedAt: UInt64)] = []
+        for entry in inCloud {
+            try Task.checkCancellation()
+            guard let remote = entry.cloud else { continue }
+            if entry.status == .synced,
+               let data = try? Data(contentsOf: StS1SaveFileHelper.localURL(for: entry.relativePath)),
+               SteamCloudCrypto.sha1(data) == remote.sha1 {
+                files.append((entry.relativePath, data, remote.timestamp))
+            } else if let saved = try await download(entry) {
+                files.append((saved.path, saved.data, saved.modifiedAt))
+            }
+        }
+        guard !files.isEmpty else { return }
+        let copy = files
+        _ = try await Task.detached(priority: .userInitiated) {
+            try StS1SaveFileHelper.writeSnapshot(copy, isCloudCopy: true)
         }.value
         backups = StS1SaveFileHelper.listBackups()
-        return snap != nil
     }
 
     private func fetchClientEncryptionKey() async throws -> Data {
@@ -1605,77 +1664,80 @@ final class StS1CloudSyncModel: ObservableObject {
         return resp.key
     }
 
-    private func downloadEntries(_ items: [CloudFileEntry], totalWork: Int, completedOffset: Int) async throws -> Int {
-        var count = 0
+    private struct DownloadedSave: Sendable {
+        var path: String
+        var data: Data
+        var modifiedAt: UInt64
+    }
+
+    private func downloadEntries(_ items: [CloudFileEntry], totalWork: Int, completedOffset: Int) async throws -> [DownloadedSave] {
+        var files: [DownloadedSave] = []
         for (idx, entry) in items.enumerated() {
             try Task.checkCancellation()
-            guard let remote = entry.cloud else { continue }
             progressLabel = L("Downloading (%@/%@): %@", idx + 1, items.count, entry.displayTitle)
             progressFraction = Double(completedOffset + idx) / Double(max(totalWork, 1))
-
-            let req = CCloud_ClientFileDownload_Request(
-                appID: StS1Workshop.appID,
-                filename: remote.cloudFilename,
-                realm: 1,
-                forceProxy: false
-            )
-            let (eresult, body) = try await steam.workshopCall(.cloudClientFileDownload, timeout: 25) { _ in
-                req.serialize()
-            }
-            try Self.check(eresult, context: L("Requesting download of %@", entry.relativePath))
-            let resp = try CCloud_ClientFileDownload_Response.deserialize(from: body)
-            if resp.isExplicitDelete {
-                continue
-            }
-            guard !resp.urlHost.isEmpty else {
-                throw StS1Workshop.Failure(L("Steam didn't return a download address for %@.", entry.relativePath))
-            }
-
-            let scheme = resp.useHTTPS ? "https" : "http"
-            let path = resp.urlPath.hasPrefix("/") ? resp.urlPath : ("/" + resp.urlPath)
-            guard let url = URL(string: "\(scheme)://\(resp.urlHost)\(path)") else {
-                throw StS1Workshop.Failure(L("Couldn't parse the cloud download address for %@.", entry.relativePath))
-            }
-
-            var httpReq = URLRequest(url: url)
-            httpReq.httpMethod = "GET"
-            for header in resp.requestHeaders {
-                if header.name.caseInsensitiveCompare("host") == .orderedSame { continue }
-                httpReq.setValue(header.value, forHTTPHeaderField: header.name)
-            }
-
-            let (wireData, httpResp) = try await Self.transferSession.data(for: httpReq)
-            let status = (httpResp as? HTTPURLResponse)?.statusCode ?? 0
-            guard (200...299).contains(status) else {
-                throw StS1Workshop.Failure(L("Downloading %@ failed (HTTP %@).", entry.relativePath, status))
-            }
-
-            let encKey: Data? = resp.encrypted ? try await fetchClientEncryptionKey() : nil
-            let expectedRawSize = resp.rawFileSize > 0 ? resp.rawFileSize : remote.rawFileSize
-            let expectedSha = resp.shaFile.count == 20 ? resp.shaFile : remote.sha1
-            let targetTimestamp = resp.timeStamp > 0 ? resp.timeStamp : remote.timestamp
-
-            let relPath = entry.relativePath
-            let isEncrypted = resp.encrypted
-            try await Task.detached(priority: .userInitiated) {
-                let decoded = try SteamCloudCrypto.decodeDownloadedFile(
-                    wireData: wireData,
-                    encrypted: isEncrypted,
-                    expectedRawSize: expectedRawSize,
-                    expectedSha: expectedSha,
-                    encryptionKey: encKey
-                )
-                try StS1SaveFileHelper.writeLocalSave(
-                    relativePath: relPath,
-                    data: decoded,
-                    modifiedTimestamp: targetTimestamp
-                )
-            }.value
-
-            count += 1
-            progressFraction = Double(completedOffset + count) / Double(max(totalWork, 1))
+            if let file = try await download(entry) { files.append(file) }
         }
-        return count
+        return files
+    }
+
+    /// The checked contents of one cloud file, or nil if Steam says it was deleted.
+    private func download(_ entry: CloudFileEntry) async throws -> DownloadedSave? {
+        guard let remote = entry.cloud else { return nil }
+        let req = CCloud_ClientFileDownload_Request(
+            appID: StS1Workshop.appID,
+            filename: remote.cloudFilename,
+            realm: 1,
+            forceProxy: false
+        )
+        let (eresult, body) = try await steam.workshopCall(.cloudClientFileDownload, timeout: 25) { _ in
+            req.serialize()
+        }
+        try Self.check(eresult, context: L("Requesting download of %@", entry.relativePath))
+        let resp = try CCloud_ClientFileDownload_Response.deserialize(from: body)
+        if resp.isExplicitDelete {
+            return nil
+        }
+        guard !resp.urlHost.isEmpty else {
+            throw StS1Workshop.Failure(L("Steam didn't return a download address for %@.", entry.relativePath))
+        }
+
+        let scheme = resp.useHTTPS ? "https" : "http"
+        let path = resp.urlPath.hasPrefix("/") ? resp.urlPath : ("/" + resp.urlPath)
+        guard let url = URL(string: "\(scheme)://\(resp.urlHost)\(path)") else {
+            throw StS1Workshop.Failure(L("Couldn't parse the cloud download address for %@.", entry.relativePath))
+        }
+
+        var httpReq = URLRequest(url: url)
+        httpReq.httpMethod = "GET"
+        for header in resp.requestHeaders {
+            if header.name.caseInsensitiveCompare("host") == .orderedSame { continue }
+            httpReq.setValue(header.value, forHTTPHeaderField: header.name)
+        }
+
+        let (wireData, httpResp) = try await Self.transferSession.data(for: httpReq)
+        let status = (httpResp as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200...299).contains(status) else {
+            throw StS1Workshop.Failure(L("Downloading %@ failed (HTTP %@).", entry.relativePath, status))
+        }
+
+        let encKey: Data? = resp.encrypted ? try await fetchClientEncryptionKey() : nil
+        let expectedRawSize = resp.rawFileSize > 0 ? resp.rawFileSize : remote.rawFileSize
+        let expectedSha = resp.shaFile.count == 20 ? resp.shaFile : remote.sha1
+        let targetTimestamp = resp.timeStamp > 0 ? resp.timeStamp : remote.timestamp
+
+        let relPath = entry.relativePath
+        let isEncrypted = resp.encrypted
+        let decoded = try await Task.detached(priority: .userInitiated) {
+            try SteamCloudCrypto.decodeDownloadedFile(
+                wireData: wireData,
+                encrypted: isEncrypted,
+                expectedRawSize: expectedRawSize,
+                expectedSha: expectedSha,
+                encryptionKey: encKey
+            )
+        }.value
+        return DownloadedSave(path: relPath, data: decoded, modifiedAt: targetTimestamp)
     }
 
     private func uploadEntries(_ items: [CloudFileEntry], totalWork: Int, completedOffset: Int) async throws -> Int {
@@ -1701,6 +1763,9 @@ final class StS1CloudSyncModel: ObservableObject {
                 let url = try StS1SaveFileHelper.localURL(for: entry.relativePath)
                 let data = try Data(contentsOf: url)
                 guard !data.isEmpty, data.count <= SteamCloudCrypto.maxSaveFileBytes else { continue }
+                guard SteamCloudCrypto.sha1(data) == entry.local?.sha1 else {
+                    throw StS1Workshop.Failure(L("The game saved during the sync. Go to the game's main menu, then try again."))
+                }
                 let attrs = try? url.resourceValues(forKeys: [.contentModificationDateKey])
                 let mtime = UInt64(max((attrs?.contentModificationDate ?? Date()).timeIntervalSince1970, 1))
                 out.append(PreparedUpload(
@@ -1715,6 +1780,8 @@ final class StS1CloudSyncModel: ObservableObject {
 
         guard !prepared.isEmpty else { return 0 }
 
+        try await backUpCloud(before: items)
+
         // Step 1: BeginAppUploadBatch
         let beginBatchReq = CCloud_BeginAppUploadBatch_Request(
             appID: StS1Workshop.appID,
@@ -1722,7 +1789,7 @@ final class StS1CloudSyncModel: ObservableObject {
             filesToUpload: prepared.map { $0.entry.cloudFilename },
             filesToDelete: [],
             clientID: stableClientID(),
-            appBuildID: 0
+            appBuildID: cloudAppBuildID
         )
         let (batchRes, batchBody) = try await steam.workshopCall(.cloudBeginAppUploadBatch, timeout: 25) { _ in
             beginBatchReq.serialize()
@@ -1768,7 +1835,15 @@ final class StS1CloudSyncModel: ObservableObject {
                     uploadPayload = item.rawData
                 }
 
-                // Upload each storage block returned by Steam (0 blocks means server already deduplicated identical SHA-1).
+                // No blocks: Steam already holds a file with this content, often the game's own spare copy.
+                // Nothing is waiting to be committed then, and Steam answers a commit with an error.
+                if beginFileResp.blockRequests.isEmpty {
+                    SteamLog.event("[sts1-cloud] \(item.entry.relativePath) already stored; nothing to send")
+                    uploadedCount += 1
+                    continue
+                }
+
+                // Upload each storage block returned by Steam.
                 do {
                     for block in beginFileResp.blockRequests {
                         try Task.checkCancellation()
@@ -1810,12 +1885,21 @@ final class StS1CloudSyncModel: ObservableObject {
             // Step 4: CompleteAppUploadBatchBlocking (EResult.OK = 1)
             progressLabel = L("Finishing the Steam Cloud batch…")
             try await completeUploadBatch(batchID: batchID, eresult: 1)
-            return uploadedCount
         } catch {
             // Always close the batch on error/cancel so Steam never leaves the account locked.
             try? await completeUploadBatch(batchID: batchID, eresult: 2)
-            throw error
+            guard uploadedCount > 0, !(error is CancellationError) else { throw error }
+            throw StS1Workshop.Failure(((error as? LocalizedError)?.errorDescription ?? SteamSignIn.message(error)) + "\n\n"
+                + L("Some saves were already uploaded. Upload again before you play on another device."))
         }
+
+        // Compare with Steam's own list before calling it done.
+        try await refreshForOperation(strict: true)
+        let stored = Dictionary(entries.map { ($0.relativePath.lowercased(), $0.cloud?.sha1) }, uniquingKeysWith: { $1 })
+        if let missing = prepared.first(where: { stored[$0.entry.relativePath.lowercased()] != $0.sha1 }) {
+            throw StS1Workshop.Failure(L("Steam didn't keep the new version of %@. Upload again before you play on another device.", missing.entry.relativePath))
+        }
+        return uploadedCount
     }
 
     private func uploadBlock(_ block: ClientCloudFileUploadBlockDetails, payload: Data, relativePath: String) async throws {
@@ -1877,7 +1961,8 @@ final class StS1CloudSyncModel: ObservableObject {
     }
 
     private static func check(_ eresult: Int32, context: String) throws {
-        guard eresult == 1 || eresult == 0 else {
+        // 0 means the reply had no result code. Steam always sends 1 for success.
+        guard eresult == 1 else {
             let detail: String
             switch eresult {
             case 2: detail = L("Steam Cloud is temporarily unavailable. Try again later.")
@@ -1895,6 +1980,7 @@ final class StS1CloudSyncModel: ObservableObject {
 
     private func report(_ error: Error, context: String) {
         self.error = (error as? LocalizedError)?.errorDescription ?? SteamSignIn.message(error)
-        SteamLog.event("[sts1-cloud] \(context) failed: \(SteamSignIn.reason(error))")
+        let reason = (error as? StS1Workshop.Failure)?.errorDescription ?? SteamSignIn.reason(error)
+        SteamLog.event("[sts1-cloud] \(context) failed: \(reason)")
     }
 }

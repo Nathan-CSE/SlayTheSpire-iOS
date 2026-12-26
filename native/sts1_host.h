@@ -74,6 +74,7 @@ extern void sts1_swift_attach_scene(void *window_scene_ptr) __attribute__((weak)
 extern void sts1_swift_notify_screen_tap(void) __attribute__((weak));
 extern void sts1_swift_notify_controller_state(int connected) __attribute__((weak));
 extern void sts1_swift_set_loading_progress(int percent, const char *message) __attribute__((weak));
+extern void sts1_swift_prepare_saves(void) __attribute__((weak));
 extern void sts1_swift_show_fatal_error(const char *title, const char *message) __attribute__((weak));
 
 #ifdef __cplusplus
