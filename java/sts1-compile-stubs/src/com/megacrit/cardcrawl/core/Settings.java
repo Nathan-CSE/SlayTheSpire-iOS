@@ -1,6 +1,7 @@
 package com.megacrit.cardcrawl.core;
 
 import com.badlogic.gdx.graphics.Color;
+import com.megacrit.cardcrawl.helpers.Prefs;
 import com.megacrit.cardcrawl.screens.DisplayOption;
 
 import java.util.ArrayList;
@@ -61,6 +62,8 @@ public class Settings {
     public static float UI_SNAP_THRESHOLD;
     public static float FOUR_BY_THREE_OFFSET_Y;
     public static boolean SHOW_DMG_SUM;
+    public static boolean BIG_TEXT_MODE;
+    public static Prefs gamePref;
     private static void initializeDisplay() {}
     private static void initializeGamePref(boolean isController) {}
 }
