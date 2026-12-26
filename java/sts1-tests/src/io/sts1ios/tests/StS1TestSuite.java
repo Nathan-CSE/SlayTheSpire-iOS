@@ -14,6 +14,7 @@ import io.sts1ios.autocompact.ModControlStore;
 import io.sts1ios.autocompact.ModCrashSentinel;
 import io.sts1ios.boot.StS1SystemClassLoader;
 import io.sts1ios.compat.DisplayFullscreenPatches;
+import io.sts1ios.compat.SceneBackgroundPatches;
 import io.sts1ios.compat.SaveRescueAndMemoryPatches;
 import io.sts1ios.compat.StS1CompatMod;
 import io.sts1ios.compat.TouchCardPlayPatches;
@@ -277,6 +278,15 @@ public final class StS1TestSuite {
         DisplayFullscreenPatches.applyResponsiveMetrics(2556, 1179, true);
         check(!Settings.isLetterbox && Settings.WIDTH == 2556 && Settings.HEIGHT == 1179 && Settings.scale > 0.5f,
                 "iPhone 19.5:9 wide screen should keep valid UI scale");
+        // Scene backgrounds: on the iPhone layout (2442x1206 after the safe-area inset) the art must fill the width.
+        DisplayFullscreenPatches.applyResponsiveMetrics(2442, 1206, true);
+        float sx = SceneBackgroundPatches.widthStretch(Settings.isFourByThree, Settings.isLetterbox, Settings.scale, Settings.xScale);
+        check(sx == Settings.xScale && Math.abs(1920f * sx - 2442f) < 1f,
+                "Wide-screen scene backgrounds should stretch to the full width");
+        check(SceneBackgroundPatches.widthStretch(true, false, 1.0f, 1.2f) == 0f
+                        && SceneBackgroundPatches.widthStretch(false, true, 1.0f, 1.2f) == 0f
+                        && SceneBackgroundPatches.widthStretch(false, false, 1.0f, 1.0f) == 0f,
+                "4:3, letterbox and 16:9 scene backgrounds should keep the game's own drawing");
         ArrayList<DisplayOption> opts = DisplayFullscreenPatches.ensureLiveDisplayOptions(new ArrayList<>(), 2868, 1320);
         check(opts.size() == 1 && opts.get(0).width == 2868 && opts.get(0).height == 1320,
                 "ensureLiveDisplayOptions must populate live iPhone resolution");
