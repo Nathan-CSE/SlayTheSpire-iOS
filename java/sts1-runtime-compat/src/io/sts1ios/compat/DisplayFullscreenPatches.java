@@ -48,15 +48,17 @@ public final class DisplayFullscreenPatches {
         Settings.VERT_LETTERBOX_AMT = 0;
         Settings.LETTERBOX_OFFSET_Y = 0.0f;
 
-        if (aspect < 1.50f) {
-            // 4:3 iPad or nearly square unfolded foldable: fit cleanly to width, avoid overly tiny Y offsets.
+        if (aspect < 1.55f) {
+            // Every iPad (4:3 up to the mini's 1.52:1) and nearly square foldables: the game's own 4:3 layout.
+            // Scene art is 1136 units tall, so without its vertical stretch anything below 1.69:1 shows a gap.
             Settings.isFourByThree = true;
             Settings.isSixteenByTen = false;
             Settings.isTwoSixteen = false;
             Settings.scale = backbufferW / 1920.0f;
             Settings.xScale = Settings.scale;
-            Settings.renderScale = Settings.scale;
             Settings.yScale = backbufferH / 1080.0f;
+            // Like the game's 4:3 mode: characters and wall torches follow the vertically stretched background.
+            Settings.renderScale = Settings.yScale;
             Settings.FOUR_BY_THREE_OFFSET_Y = 0.0f;
         } else if (aspect > 1.85f) {
             // Modern iPhone notch / Dynamic Island wide landscape: scale primarily from height so hand & potions fit.

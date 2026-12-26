@@ -383,7 +383,7 @@ void sts1_inject_mouse_button(int gdx_button, int down, float norm_x, float norm
     sts1_host_push_event(&evt);
 }
 
-// ---- Adaptive Orientation (Compact iPhone landscape / Duo+iPad unlocked) -----
+// ---- Adaptive Orientation (compact iPhone + iPad landscape / Duo unlocked) -----
 
 @protocol StS1HingeRuntime <NSObject>
 @optional
@@ -393,6 +393,9 @@ void sts1_inject_mouse_button(int gdx_button, int down, float norm_x, float norm
 @end
 
 static BOOL sts1_should_lock_landscape_for_window(UIWindow * _Nullable window) {
+    if ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+        return YES; // the game only has a landscape layout
+    }
     if ([UIDevice currentDevice].userInterfaceIdiom != UIUserInterfaceIdiomPhone) {
         return NO;
     }
@@ -622,7 +625,7 @@ static BOOL sts1_should_lock_landscape_for_window(UIWindow * _Nullable window) {
     if (!container) return;
     CGFloat shift = 0;
     if (self.focusBottom > 0 && self.keyboardTop > 0 && self.field.isFirstResponder) {
-        CGFloat bottom = CGRectGetMinY(g_gl_view.frame) + self.focusBottom * g_gl_view.bounds.size.height;
+        CGFloat bottom = CGRectGetMinY(g_gl_view.frame) + self.focusBottom * g_gl_view.frame.size.height;
         shift = MIN(MAX(bottom - self.keyboardTop, 0), container.bounds.size.height - self.keyboardTop);
     }
     CGRect b = container.bounds;
@@ -800,10 +803,36 @@ static void sts1_read_inset_percents(void) {
     return out;
 }
 
+/// iPad: the game always runs at the screen's landscape size and is scaled to fit the window. iPadOS can put
+/// the app in a window of any shape, but the game reads its size only once, at startup. Touches are measured
+/// in the game view's own coordinates, so they stay correct at any scale.
+- (void)layoutGameScaledToFit:(CGSize)size {
+    static CGSize gameSize;
+    if (gameSize.width < 1) {
+        UIScreen *screen = self.view.window.windowScene.screen ?: UIScreen.mainScreen;
+        CGSize s = screen.bounds.size;
+        gameSize = CGSizeMake(MAX(s.width, s.height), MIN(s.width, s.height));
+    }
+    if (size.width < 1 || size.height < 1) return;
+    CGFloat fit = MIN(size.width / gameSize.width, size.height / gameSize.height);
+    CGPoint center = CGPointMake(size.width / 2, size.height / 2);
+    if (CGSizeEqualToSize(g_gl_view.bounds.size, gameSize) && CGPointEqualToPoint(g_gl_view.center, center) &&
+        fabs(g_gl_view.transform.a - fit) < 0.0001) return;
+    g_gl_view.bounds = CGRectMake(0, 0, gameSize.width, gameSize.height);
+    g_gl_view.center = center;
+    g_gl_view.transform = CGAffineTransformMakeScale(fit, fit);
+    sts1_host_logf("ipad_layout container=%.0fx%.0f game=%.0fx%.0f fit=%.3f",
+                   size.width, size.height, gameSize.width, gameSize.height, (double)fit);
+}
+
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     // Origin 0,0: the bounds origin is moved while the keyboard is up (see moveGameClearOfKeyboard).
     CGSize size = self.view.bounds.size;
+    if ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+        [self layoutGameScaledToFit:size];
+        return;
+    }
     CGRect frame = UIEdgeInsetsInsetRect(CGRectMake(0, 0, size.width, size.height), [self gameInsets]);
     if (!CGRectEqualToRect(g_gl_view.frame, frame)) {
         g_gl_view.frame = frame;
@@ -1349,7 +1378,15 @@ static void sts1_install_controller_observers(void) {
 }
 
 - (void)sceneDidBecomeActive:(UIScene *)scene {
-    (void)scene;
+    // Ask again now that the scene is on screen (edge swipes must be deferred by both windows).
+    for (UIWindow *w in ((UIWindowScene *)scene).windows) {
+        [w.rootViewController setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
+    }
+    UIWindowScene *ws = (UIWindowScene *)scene;
+    sts1_host_logf("scene_active os=%s scene=%.0fx%.0f screen=%.0fx%.0f",
+                   UIDevice.currentDevice.systemVersion.UTF8String,
+                   ws.coordinateSpace.bounds.size.width, ws.coordinateSpace.bounds.size.height,
+                   ws.screen.bounds.size.width, ws.screen.bounds.size.height);
     atomic_store_explicit(&g_resigning_active, 0, memory_order_release);
     atomic_store_explicit(&g_bounds_dirty, 1, memory_order_release);
     StS1InputEvent evt = {0};

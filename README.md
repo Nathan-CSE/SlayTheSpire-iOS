@@ -12,7 +12,7 @@ Native iOS `arm64` port of **Slay the Spire (1)** with **ModTheSpire**, **AutoCo
   - `FreeType 2.13.3` + upstream LibGDX 1.9.5 JNI natives (`Gdx2DPixmap`, `ETC1`, `Matrix4`, `BufferUtils`, `FreeType`)
   - `libarchive 3.7.7` + `liblzma 5.6.4` for `.jar`/`.zip`/`.rar`/`.7z`/`.tar` mod archive extraction
   - Desktop GLSL -> OpenGL ES 100/300 shader sanitizer (`native/gdx_jni_bridge.c` + `FragmentShaderCompat`)
-  - `UIApplicationSceneManifest` (`StS1SceneDelegate`): adaptive fullscreen on iPad & unfolded iPhone Duo without compat letterbox, landscape lock on compact iPhones, `CADisplayLink` 30/60/120 Hz + thermal throttling
+  - `UIApplicationSceneManifest` (`StS1SceneDelegate`): native fullscreen on iPad (game kept at screen size and scaled to fit if iPadOS puts it in a window) & unfolded iPhone Duo, landscape lock on iPad and compact iPhones, `CADisplayLink` 30/60/120 Hz + thermal throttling
 - **SwiftUI Hub (`native/ui/`, `native/workshop/`)**:
   - Draggable floating `⚙` gear orb (3s auto-hide with optional always-visible toggle, interactive layout editor, reset defaults)
   - Live touch quick settings: Tap-to-Lift card play, Re-tap action (put down / play / nothing), Lift height (`0..100%`), Two-finger Right-click inspect, Hide enemy intent tooltip while targeting, FPS tier (`30/60/120`), Thermal guard, Optional `F1/Tab/Esc/RMB/Keyboard` mod shortcut bar

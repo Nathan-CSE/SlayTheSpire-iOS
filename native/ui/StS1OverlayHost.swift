@@ -339,6 +339,14 @@ private struct HUDFrameKey: PreferenceKey {
     }
 }
 
+/// The gear and shortcut bar are sized for an iPhone. iPads are held further away and have room to spare.
+private enum HUDSize {
+    static let isPad = UIDevice.current.userInterfaceIdiom == .pad
+    static let scale: CGFloat = isPad ? 1.5 : 1
+    static let chipFont: Font = isPad ? .body : .caption2
+    static let chipIconFont: Font = isPad ? .body : .caption
+}
+
 private struct StS1OverlayRootView: View {
     @ObservedObject private var hud = StS1OverlayHost.shared
     @State private var gearDragOffset: CGSize = .zero
@@ -398,8 +406,8 @@ private struct StS1OverlayRootView: View {
     }
 
     private func floatingGearButton(in size: CGSize) -> some View {
-        let baseX = min(max(hud.config.gearNormX * size.width, 32), max(32, size.width - 32))
-        let baseY = min(max(hud.config.gearNormY * size.height, 32), max(32, size.height - 32))
+        let baseX = min(max(hud.config.gearNormX * size.width, 32 * HUDSize.scale), max(32 * HUDSize.scale, size.width - 32 * HUDSize.scale))
+        let baseY = min(max(hud.config.gearNormY * size.height, 32 * HUDSize.scale), max(32 * HUDSize.scale, size.height - 32 * HUDSize.scale))
         let isShown = hud.gearVisible || !hud.config.autoHideGear || hud.isEditingLayout || hud.showQuickMenu
 
         return Button {
@@ -411,12 +419,12 @@ private struct StS1OverlayRootView: View {
             ZStack {
                 Circle()
                     .fill(.ultraThinMaterial)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 44 * HUDSize.scale, height: 44 * HUDSize.scale)
                 Circle()
                     .stroke(hud.isEditingLayout ? Color.yellow : Color.white.opacity(0.28), lineWidth: hud.isEditingLayout ? 2.5 : 1)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 44 * HUDSize.scale, height: 44 * HUDSize.scale)
                 Image(systemName: hud.isEditingLayout ? "arrow.up.and.down.and.arrow.left.and.right" : "gearshape.fill")
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: 19 * HUDSize.scale, weight: .semibold))
                     .foregroundStyle(hud.isEditingLayout ? .yellow : .white)
             }
             .shadow(color: .black.opacity(0.45), radius: 6, y: 2)
@@ -448,10 +456,10 @@ private struct StS1OverlayRootView: View {
     }
 
     private func hotkeyBar(in size: CGSize) -> some View {
-        let baseX = min(max(hud.config.hotkeyNormX * size.width, 110), max(110, size.width - 110))
-        let baseY = min(max(hud.config.hotkeyNormY * size.height, 36), max(36, size.height - 28))
+        let baseX = min(max(hud.config.hotkeyNormX * size.width, 110 * HUDSize.scale), max(110 * HUDSize.scale, size.width - 110 * HUDSize.scale))
+        let baseY = min(max(hud.config.hotkeyNormY * size.height, 36 * HUDSize.scale), max(36 * HUDSize.scale, size.height - 28 * HUDSize.scale))
 
-        return HStack(spacing: 6) {
+        return HStack(spacing: 6 * HUDSize.scale) {
             hotkeyChip("F1", key: 244)
             hotkeyChip("Tab", key: 61)
             hotkeyChip("Esc", key: 131)
@@ -464,9 +472,9 @@ private struct StS1OverlayRootView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { rightClickArmed = false }
             } label: {
                 Text(L("RMB"))
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
+                    .font(HUDSize.chipFont.weight(.semibold))
+                    .padding(.horizontal, 8 * HUDSize.scale)
+                    .padding(.vertical, 5 * HUDSize.scale)
                     .background(rightClickArmed ? Color.orange.opacity(0.6) : Color.white.opacity(0.14), in: Capsule())
                     .foregroundStyle(.white)
             }
@@ -474,15 +482,15 @@ private struct StS1OverlayRootView: View {
                 sts1_show_native_keyboard("")
             } label: {
                 Image(systemName: "keyboard")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
+                    .font(HUDSize.chipIconFont.weight(.semibold))
+                    .padding(.horizontal, 8 * HUDSize.scale)
+                    .padding(.vertical, 5 * HUDSize.scale)
                     .background(Color.white.opacity(0.14), in: Capsule())
                     .foregroundStyle(.white)
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .padding(.horizontal, 8 * HUDSize.scale)
+        .padding(.vertical, 5 * HUDSize.scale)
         .background(.ultraThinMaterial, in: Capsule())
         .overlay(
             Capsule()
@@ -520,9 +528,9 @@ private struct StS1OverlayRootView: View {
             }
         } label: {
             Text(title)
-                .font(.caption2.weight(.semibold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
+                .font(HUDSize.chipFont.weight(.semibold))
+                .padding(.horizontal, 8 * HUDSize.scale)
+                .padding(.vertical, 5 * HUDSize.scale)
                 .background(Color.white.opacity(0.14), in: Capsule())
                 .foregroundStyle(.white)
         }
@@ -777,21 +785,24 @@ private struct StS1QuickSettingsView: View {
                         }
                     }
 
-                    StS1InsetSlider(
-                        title: L("Keep clear of Dynamic Island"),
-                        value: hud.config.effectiveSafeAreaPercent,
-                        set: { hud.config.safeAreaPercent = $0 },
-                        commit: { hud.saveConfig() }
-                    )
-                    StS1InsetSlider(
-                        title: L("Keep clear of rounded corners (other side)"),
-                        value: hud.config.effectiveCornerInsetPercent,
-                        set: { hud.config.cornerInsetPercent = $0 },
-                        commit: { hud.saveConfig() }
-                    )
-                    Text(L("Screen edge settings take effect the next time the app starts."))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    // iPads have no Dynamic Island and only slightly rounded corners: the game uses the whole screen.
+                    if UIDevice.current.userInterfaceIdiom != .pad {
+                        StS1InsetSlider(
+                            title: L("Keep clear of Dynamic Island"),
+                            value: hud.config.effectiveSafeAreaPercent,
+                            set: { hud.config.safeAreaPercent = $0 },
+                            commit: { hud.saveConfig() }
+                        )
+                        StS1InsetSlider(
+                            title: L("Keep clear of rounded corners (other side)"),
+                            value: hud.config.effectiveCornerInsetPercent,
+                            set: { hud.config.cornerInsetPercent = $0 },
+                            commit: { hud.saveConfig() }
+                        )
+                        Text(L("Screen edge settings take effect the next time the app starts."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
 
                     HStack {
                         Label("\(hud.liveFps) FPS (\(hud.liveFrameMs)ms)", systemImage: "speedometer")

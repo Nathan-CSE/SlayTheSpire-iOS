@@ -66,7 +66,7 @@ enum StS1WorkshopPresenter {
 
 private final class StS1LandscapeHostingController<Content: View>: UIHostingController<Content> {
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-        UIDevice.current.userInterfaceIdiom == .phone ? .landscape : .all
+        .landscape
     }
     override var prefersStatusBarHidden: Bool { true }
 }
