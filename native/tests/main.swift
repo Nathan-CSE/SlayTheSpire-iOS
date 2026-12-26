@@ -9,7 +9,7 @@ func check(_ ok: Bool, _ name: String) {
 }
 
 func d(_ s: String) -> Data { Data(s.utf8) }
-let player = "preferences/STSPlayer", run = "saves/IRONCLAD.autosave", sound = "preferences/STSSound"
+let player = "preferences/STSPlayer", run = "saves/IRONCLAD.autosave"
 
 func status(_ path: String, _ local: String?, _ cloud: String?, base: String? = nil,
             modified: UInt64 = 100, deletedAt: UInt64? = nil) -> CloudFileDiffStatus? {
@@ -38,10 +38,14 @@ func plan(_ files: [(String, CloudFileDiffStatus)]) -> SaveSyncRules.SmartPlan {
 let history = "runs/IRONCLAD/1.run"
 check(plan([(player, .conflict), (run, .localOnly), (history, .cloudOnly)]) == .init(needsChoice: true), "a conflict stops everything")
 check(plan([(player, .cloudNewer), (run, .localNewer)]) == .init(needsChoice: true), "progress is never mixed from both sides")
-check(plan([(player, .localNewer), (sound, .cloudNewer), (history, .cloudOnly)])
-      == .init(download: [sound, history], upload: [player]), "settings and run history can go either way")
-check(plan([(sound, .conflict), (player, .localNewer)]) == .init(upload: [player]), "a settings conflict doesn't block progress")
+check(plan([(player, .localNewer), (history, .cloudOnly)]) == .init(download: [history], upload: [player]), "run history can go either way")
 check(plan([(run, .endedHere), (run, .endedElsewhere)]) == .init(), "finished runs are left alone")
+for name in ["STSGameplaySettings", "STSSound", "STSInputSettings", "STSInputSettings_Controller"] {
+    check(SaveSyncRules.isSettings("preferences/" + name), "\(name) is a setting and stays on the device")
+}
+for name in ["STSPlayer", "STSDataTheSilent", "STSSaveSlots", "STSSeenCards", "STSAchievements", "STSUnlocks"] {
+    check(!SaveSyncRules.isSettings("preferences/" + name), "\(name) is progress and still syncs")
+}
 check(SaveSyncRules.isSettings("preferences/1_STSInputSettings_Controller"), "settings are recognised in other save slots")
 check(!SaveSyncRules.isSettings("preferences/1_STSPlayer"), "progress in other save slots isn't settings")
 

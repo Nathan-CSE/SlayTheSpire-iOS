@@ -31,7 +31,7 @@ enum SaveSyncRules {
         path.lowercased().hasPrefix("runs/")
     }
 
-    /// Settings, not progress. Other save slots prefix the name with their number ("1_STSSound").
+    /// Settings stay on each device and are never synced. Other save slots prefix the name with their number ("1_STSSound").
     static func isSettings(_ path: String) -> Bool {
         var name = path.lowercased().split(separator: "/").last.map(String.init) ?? ""
         if let underscore = name.firstIndex(of: "_"), underscore != name.startIndex,
@@ -43,7 +43,7 @@ enum SaveSyncRules {
 
     /// Files that only make sense together: unlocks, stats and runs in progress.
     static func isProgress(_ path: String) -> Bool {
-        !isRunHistory(path) && !isSettings(path)
+        !isRunHistory(path)
     }
 
     /// `base` is the content both sides had at the last sync, or nil if this file never synced.

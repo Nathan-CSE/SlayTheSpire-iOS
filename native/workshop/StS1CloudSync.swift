@@ -639,8 +639,8 @@ enum CloudSyncScope: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .all: return L("All saves and settings")
-        case .preferences: return L("Preferences and unlocks (preferences)")
+        case .all: return L("All saves")
+        case .preferences: return L("Progress and unlocks (preferences)")
         case .saves: return L("Runs in progress (saves/runs)")
         }
     }
@@ -860,6 +860,8 @@ private enum StS1SaveFileHelper {
 
         let fileName = lowerParts.last ?? ""
         if excludedFileNames.contains(fileName) { return nil }
+        // Each device keeps its own settings: text size and touch controls differ between phone and PC.
+        if SaveSyncRules.isSettings(normalized) { return nil }
         let dotParts = fileName.split(separator: ".").map(String.init)
         if let ext = dotParts.last, excludedExtensions.contains(ext) {
             return nil
@@ -1614,7 +1616,7 @@ final class StS1CloudSyncModel: ObservableObject {
         }
     }
 
-    /// Keeps a copy of the cloud's progress and settings before an upload replaces any of it.
+    /// Keeps a copy of the cloud's progress before an upload replaces any of it.
     /// Run history is only ever added to, so it isn't copied.
     private func backUpCloud(before items: [CloudFileEntry]) async throws {
         guard items.contains(where: { $0.cloud != nil }) else { return }

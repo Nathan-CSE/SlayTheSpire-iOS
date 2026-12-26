@@ -2277,7 +2277,7 @@ private struct StS1CloudSyncTabView: View {
         } header: {
             Text(L("Steam Cloud connection"))
         } footer: {
-            Text(L("Shares Steam Cloud saves (AppID 646570) with Steam on PC and Steam Deck. Unmodded and modded (modded/) saves sync separately, and a PC only uploads modded/ when launched with mods. Graphics settings (settings.save) and mods' private folder mod_data/ stay on each device and aren't synced."))
+            Text(L("Shares Steam Cloud saves (AppID 646570) with Steam on PC and Steam Deck. Unmodded and modded (modded/) saves sync separately, and a PC only uploads modded/ when launched with mods. Game settings (graphics, sound, controls and gameplay options) and mods' private folder mod_data/ stay on each device and aren't synced."))
         }
     }
 
