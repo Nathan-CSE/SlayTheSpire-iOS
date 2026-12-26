@@ -84,7 +84,7 @@ jobs:
           path: build/deps-ios
 
   ios-shell-ipa:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     needs: [java-build-and-tests, openjdk-ios-zero, deps-ios]
     steps:
       - uses: actions/checkout@v4
