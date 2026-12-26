@@ -1,10 +1,97 @@
 # SlayTheSpire-iOS
 
-Native iOS `arm64` port of **Slay the Spire (1)** with **ModTheSpire**, **AutoCompat** runtime compatibility fixer, **Steam Workshop (AppID `646570`)**, **Steam Cloud Save sync**, and **Android-style Tap-to-Lift touch controls** — running natively **without jailbreak and without JIT** via static OpenJDK Mobile Zero + Apple `CAEAGLLayer` (`OpenGLES 3.0`) + `OpenAL-Soft`.
+Play **Slay the Spire (1)** natively on iPhone and iPad, with mods. No jailbreak and no JIT needed.
 
-> **Repository Policy**: This repository contains ONLY open-source host, runtime, compatibility, Steam protocol, and UI code. Do NOT commit copyrighted Slay the Spire game assets (`desktop-1.0.jar`, images, audio, localization). Package the IPA locally with your own copy of the game (see [Local IPA Packaging](#local-ipa-packaging)).
+This is a fork of [123huaiyy/SlayTheSpire-iOS](https://github.com/123huaiyy/SlayTheSpire-iOS), which did the hard part. This fork adds an English interface, iPad support, touch and display fixes, and packaging on macOS.
 
-## Architecture Overview
+> **You need your own copy of the game.** This repository contains no Slay the Spire files. You build the app on your computer from the copy you own. Never commit game files here (`desktop-1.0.jar`, images, audio, localisation).
+
+## The original project
+
+[123huaiyy/SlayTheSpire-iOS](https://github.com/123huaiyy/SlayTheSpire-iOS) runs the desktop Java game inside an iOS app. It provides:
+
+- a Java runtime that works without JIT, plus the graphics, sound and input layers the game needs
+- ModTheSpire, with automatic compatibility fixes for mods
+- a Steam Workshop browser and Steam Cloud save sync
+- tap-to-lift card controls and an in-game quick settings panel
+
+## What this fork changes
+
+**Controls**
+- The floating cog and the shortcut bar respond to taps (they were dead on iOS 18 and later).
+- Leaving the game takes a second swipe, so a stray swipe doesn't close it.
+- The iOS keyboard opens by itself for profile names and seeds.
+- The lift height and "Tapping a lifted card" settings work, and apply without a restart.
+
+**Display**
+- iPad support: runs as a native iPad app in the game's own 4:3 layout, with larger overlay buttons.
+- The game stays clear of the Dynamic Island and rounded corners, in both landscape directions, with sliders to adjust it.
+- Battle and title screen backgrounds fill the whole width of the screen.
+- Bigger Text is turned on once for each save slot. You can turn it off in the game's settings.
+
+**App**
+- The app's own menus are in English or Simplified Chinese, or follow the system. The original is in Chinese only.
+- Tidier quick settings, and icons that were invisible on blue buttons now show.
+- A sharper app icon, made from your own copy of the game.
+- Listed as a game, so iOS can use Game Mode.
+
+**Installing and building**
+- Packaging works on macOS as well as Windows, and finds the game in your Steam library.
+- One option downloads the latest build from GitHub for you.
+
+Tested on an iPhone and an iPad mini (6th generation).
+
+> **Steam sign-in and cloud saves are untested in this fork.** They come from the original project. Sync can replace newer progress with older progress, on your device or in Steam Cloud, so back up your saves first or leave it alone for now.
+
+## Install
+
+You need:
+
+- a Mac, Windows or Linux computer with Slay the Spire installed through Steam
+- Python 3 (on Windows and Linux, also run `pip install pillow`, which makes the app icon)
+- the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`
+- [Sideloadly](https://sideloadly.io) (macOS or Windows) and an Apple ID
+- an iPhone or iPad on iOS or iPadOS 16 or later
+
+**1. Get the code**
+
+```sh
+git clone https://github.com/Nathan-CSE/SlayTheSpire-iOS.git
+cd SlayTheSpire-iOS
+```
+
+**2. Build the app file**
+
+This downloads the latest build, adds the game from your Steam library and writes `dist/SlayTheSpire-iOS-v1-unsigned.ipa`. Nothing from the game is uploaded.
+
+macOS or Linux:
+
+```sh
+scripts/package_local_ipa.sh --from-ci main
+```
+
+Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\package_local_ipa.ps1 -FromCi main
+```
+
+If the game isn't found, add `--game-dir <folder or SlayTheSpire.app>` (Windows: `-GameDir <folder>`).
+
+**3. Install it**
+
+Open `dist/SlayTheSpire-iOS-v1-unsigned.ipa` in Sideloadly and install it on your device. With a free Apple ID the app stops opening after 7 days, until you install it again.
+
+**Updating:** run `git pull`, repeat steps 2 and 3, and install over the existing app with the same Apple ID. **Don't delete the app first: that deletes your saves.**
+
+### Without the GitHub CLI
+
+Sign in to GitHub in a browser, open the latest successful run on the [Actions page](https://github.com/Nathan-CSE/SlayTheSpire-iOS/actions) and download `StS1-iOS-Shell-unsigned`. Unzip it, put the `.ipa` in `dist/`, then run the command from step 2 without `--from-ci main` (Windows: without `-FromCi main`).
+
+## How it works
+
+Most of this is the original project's design.
+
 - **JVM Runtime (`jvm/build_openjdk_ios.sh`)**: OpenJDK Mobile (`c13417aa36f8f44755d0984b58aa735d0b41f233`) built with `--openjdk-target=aarch64-macos-ios --with-jvm-variants=zero` (`-Xint` pure C++ interpreter, zero `PROT_EXEC` / JIT pages required), statically linked via `libOpenJDK.a` alongside `PollingWatchService` in `RuntimePatch.jar`.
 - **Native Media & Display (`scripts/build_deps_ios.sh`, `native/`)**:
   - Apple `CAEAGLLayer` / `EAGLContext` (`OpenGLES 3.0`) + `GCController` gamepad + multi-touch & hover input (`native/sts1_host.m`)
@@ -26,19 +113,18 @@ Native iOS `arm64` port of **Slay the Spire (1)** with **ModTheSpire**, **AutoCo
   - `sts1-boot-autocompact`: `StS1SystemClassLoader`, ASM `ModCompatRewriter` (pre-load bytecode normalization + cache), `ModCrashSentinel`, `StS1BootMain`
   - `sts1-runtime-compat`: Bundled runtime compat mod (Android-style Tap-to-Lift cards, 2-finger right-click, responsive aspect fullscreen fix, `FileHandle` path normalization, `SaveRescueAndMemoryPatches`, `JavaSoundClipShim`, `FreeTypeGlyphFallback`)
 
-## Local IPA Packaging
+## Development
 
-The packager (`scripts/package_local_ipa.py`) reads `desktop-1.0.jar` from your own copy of the game, removes its desktop-only native code, and merges it into the shell IPA built by GitHub Actions. Nothing from the game is uploaded or committed.
+GitHub Actions builds `main` and pull requests automatically. To build another branch:
 
-| | macOS / Linux | Windows |
-|---|---|---|
-| Needs | Python 3 (Pillow optional on macOS) | Python 3 + `pip install pillow` (for the app icon) |
-| Run | `scripts/package_local_ipa.sh` | `powershell -ExecutionPolicy Bypass -File .\scripts\package_local_ipa.ps1` |
-| Get the shell IPA from CI too (needs `gh`) | add `--from-ci <branch>` | add `-FromCi <branch>` |
-| Game not found automatically | add `--game-dir <folder or SlayTheSpire.app>` | add `-GameDir <folder>` |
+```sh
+gh workflow run "Build SlayTheSpire-iOS Shell IPA" --ref <branch>
+```
 
-The game is found automatically in every Steam library (`steamapps/common/SlayTheSpire`). Without `--from-ci`, download the `StS1-iOS-Shell-unsigned` artifact from GitHub Actions and put its `.ipa` in `dist/`.
+To add a language, create `native/l10n/<code>.lproj/Localizable.strings`, then run `python3 scripts/check_l10n.py`.
 
-GitHub Actions builds `main` and pull requests automatically. For any other branch: `gh workflow run "Build SlayTheSpire-iOS Shell IPA" --ref <branch>`.
+## Credits
 
-Install `dist/SlayTheSpire-iOS-v1-unsigned.ipa` with Sideloadly (macOS and Windows), AltStore, ESign or TrollStore. To update, install over the existing app with the same Apple ID: deleting the app first also deletes your saves.
+- [123huaiyy](https://github.com/123huaiyy/SlayTheSpire-iOS): the original iOS port.
+- The Steam client code in `native/workshop/SwiftSteam/` comes from the Madeira project. Most files there carry their own copyright and GPL-3.0-or-later notices.
+- Slay the Spire is made by Mega Crit. This project isn't affiliated with Mega Crit or Valve.
