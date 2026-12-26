@@ -58,6 +58,9 @@ struct StS1TouchConfigJSON: Codable, Equatable {
     // nil means the default (100). Read by native/sts1_host.m at launch.
     var safeAreaPercent: Int?
     var effectiveSafeAreaPercent: Int { min(max(safeAreaPercent ?? 100, 0), 100) }
+    // Same idea for the edge opposite the Island, whose rounded corners clip corner UI. nil means 40.
+    var cornerInsetPercent: Int?
+    var effectiveCornerInsetPercent: Int { min(max(cornerInsetPercent ?? 40, 0), 100) }
 }
 
 // MARK: - C Exports from native/sts1_host.m
@@ -726,29 +729,21 @@ private struct StS1QuickSettingsView: View {
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("Keep clear of Dynamic Island")
-                            Spacer()
-                            Text("\(hud.config.effectiveSafeAreaPercent)%")
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                        }
-                        Slider(
-                            value: Binding(
-                                get: { Double(hud.config.effectiveSafeAreaPercent) },
-                                set: { hud.config.safeAreaPercent = Int($0.rounded()) }
-                            ),
-                            in: 0...100,
-                            step: 5,
-                            onEditingChanged: { editing in
-                                if !editing { hud.saveConfig() }
-                            }
-                        )
-                        Text("Takes effect the next time the app starts.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    StS1InsetSlider(
+                        title: "Keep clear of Dynamic Island",
+                        value: hud.config.effectiveSafeAreaPercent,
+                        set: { hud.config.safeAreaPercent = $0 },
+                        commit: { hud.saveConfig() }
+                    )
+                    StS1InsetSlider(
+                        title: "Keep clear of rounded corners (other side)",
+                        value: hud.config.effectiveCornerInsetPercent,
+                        set: { hud.config.cornerInsetPercent = $0 },
+                        commit: { hud.saveConfig() }
+                    )
+                    Text("Screen edge settings take effect the next time the app starts.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
 
                     HStack {
                         Label("\(hud.liveFps) FPS (\(hud.liveFrameMs)ms)", systemImage: "speedometer")
@@ -867,6 +862,34 @@ struct StS1DiagnosticsView: View {
             }
             .onAppear(perform: loadSelected)
             .onChange(of: selectedFile) { _ in loadSelected() }
+        }
+    }
+}
+
+// MARK: - Screen Edge Slider
+
+/// 0-100% slider that updates the config live and saves once the drag ends.
+private struct StS1InsetSlider: View {
+    let title: String
+    let value: Int
+    let set: (Int) -> Void
+    let commit: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text("\(value)%")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            Slider(
+                value: Binding(get: { Double(value) }, set: { set(Int($0.rounded())) }),
+                in: 0...100,
+                step: 5,
+                onEditingChanged: { editing in if !editing { commit() } }
+            )
         }
     }
 }

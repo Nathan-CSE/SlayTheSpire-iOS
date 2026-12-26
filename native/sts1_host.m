@@ -674,29 +674,36 @@ void sts1_set_clipboard_text(const char *text) {
 }
 
 @interface StS1GLViewController : UIViewController
+- (void)relayoutForOrientation;
 @end
 
 @implementation StS1GLViewController
 
-// Share of the Dynamic Island / notch inset to keep the game clear of, 0..100.
-// Read once at launch: the game computes its UI scale from the drawable size only at startup,
-// so changing the size mid-game would misalign the UI. The overlay's slider applies on next launch.
-static int g_safe_area_percent = 100;
+// How much of the safe-area inset to keep the game clear of, 0..100:
+//   island: the edge with the Dynamic Island / notch; corner: the opposite edge, whose rounded
+//   corners clip corner UI. Read once at launch: the game computes its UI scale from the drawable
+//   size only at startup, so a size change mid-game would misalign the UI. Sliders apply on next launch.
+static int g_island_inset_percent = 100;
+static int g_corner_inset_percent = 40;
 
-static int sts1_read_safe_area_percent(void) {
-    NSString *path = [NSString stringWithFormat:@"%s/sts1_touch_config.json", sts1_documents_path()];
-    NSData *data = [NSData dataWithContentsOfFile:path];
-    if (!data) return 100;
-    id obj = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-    if (![obj isKindOfClass:[NSDictionary class]]) return 100;
-    id v = ((NSDictionary *)obj)[@"safeAreaPercent"];
-    if (![v isKindOfClass:[NSNumber class]]) return 100;
+static int sts1_config_percent(NSDictionary *cfg, NSString *key, int def) {
+    id v = cfg[key];
+    if (![v isKindOfClass:[NSNumber class]]) return def;
     int pct = [(NSNumber *)v intValue];
     return pct < 0 ? 0 : (pct > 100 ? 100 : pct);
 }
 
+static void sts1_read_inset_percents(void) {
+    NSString *path = [NSString stringWithFormat:@"%s/sts1_touch_config.json", sts1_documents_path()];
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    id obj = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    NSDictionary *cfg = [obj isKindOfClass:[NSDictionary class]] ? obj : @{};
+    g_island_inset_percent = sts1_config_percent(cfg, @"safeAreaPercent", 100);
+    g_corner_inset_percent = sts1_config_percent(cfg, @"cornerInsetPercent", 40);
+}
+
 - (void)loadView {
-    g_safe_area_percent = sts1_read_safe_area_percent();
+    sts1_read_inset_percents();
     UIView *container = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds];
     container.backgroundColor = UIColor.blackColor;
     container.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -706,21 +713,36 @@ static int sts1_read_safe_area_percent(void) {
     g_gl_view = v;
 }
 
-/// Insets only the edge with the sensor housing (Dynamic Island or notch). iOS reports equal
-/// left/right insets in landscape, but the housing is on one side only, so insetting both wastes width.
+- (UIInterfaceOrientation)currentInterfaceOrientation {
+    UIInterfaceOrientation o = self.view.window.windowScene.interfaceOrientation;
+    if (o == UIInterfaceOrientationUnknown) {
+        // Before the scene reports one, guess from the shape so the game's size is still right.
+        CGSize b = self.view.bounds.size;
+        o = b.width > b.height ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait;
+    }
+    return o;
+}
+
+/// iOS reports equal left/right insets in landscape, but the sensor housing is on one side only.
+/// The housing edge gets the island share, the opposite edge the (smaller) corner share. The two
+/// landscapes then differ only in which side is which, so the game's size never changes on a flip.
 - (UIEdgeInsets)gameInsets {
     UIEdgeInsets safe = self.view.safeAreaInsets;
     UIEdgeInsets out = UIEdgeInsetsZero;
-    CGFloat k = (CGFloat)g_safe_area_percent / 100.0;
-    UIInterfaceOrientation o = self.view.window.windowScene.interfaceOrientation;
-    switch (o) {
-        case UIInterfaceOrientationLandscapeRight: out.left = safe.left * k; break;   // housing on the left
-        case UIInterfaceOrientationLandscapeLeft: out.right = safe.right * k; break;  // housing on the right
-        case UIInterfaceOrientationPortrait: out.top = safe.top * k; break;
-        case UIInterfaceOrientationPortraitUpsideDown: out.bottom = safe.bottom * k; break;
+    CGFloat island = (CGFloat)g_island_inset_percent / 100.0;
+    CGFloat corner = (CGFloat)g_corner_inset_percent / 100.0;
+    CGFloat side = MAX(safe.left, safe.right);
+    switch ([self currentInterfaceOrientation]) {
+        case UIInterfaceOrientationLandscapeRight:  // housing on the left
+            out.left = side * island; out.right = side * corner; break;
+        case UIInterfaceOrientationLandscapeLeft:   // housing on the right
+            out.right = side * island; out.left = side * corner; break;
+        case UIInterfaceOrientationPortrait:
+            out.top = safe.top * island; break;
+        case UIInterfaceOrientationPortraitUpsideDown:
+            out.bottom = safe.bottom * island; break;
         default: break;
     }
-    // Whole points keep the drawable size stable when the phone flips between the two landscapes.
     out.left = round(out.left); out.right = round(out.right);
     out.top = round(out.top); out.bottom = round(out.bottom);
     return out;
@@ -731,10 +753,18 @@ static int sts1_read_safe_area_percent(void) {
     CGRect frame = UIEdgeInsetsInsetRect(self.view.bounds, [self gameInsets]);
     if (!CGRectEqualToRect(g_gl_view.frame, frame)) {
         g_gl_view.frame = frame;
-        sts1_host_logf("safe_area pct=%d container=%.0fx%.0f game=%.0f,%.0f %.0fx%.0f",
-                       g_safe_area_percent, self.view.bounds.size.width, self.view.bounds.size.height,
+        sts1_host_logf("safe_area island=%d%% corner=%d%% orient=%ld container=%.0fx%.0f game=%.0f,%.0f %.0fx%.0f",
+                       g_island_inset_percent, g_corner_inset_percent, (long)[self currentInterfaceOrientation],
+                       self.view.bounds.size.width, self.view.bounds.size.height,
                        frame.origin.x, frame.origin.y, frame.size.width, frame.size.height);
     }
+}
+
+/// Flipping between the two landscapes changes neither the size nor the safe-area insets, so UIKit
+/// sees no reason to lay out again. Orientation changes have to request a layout explicitly.
+- (void)relayoutForOrientation {
+    [self.view setNeedsLayout];
+    [self.view layoutIfNeeded];
 }
 
 - (void)viewSafeAreaInsetsDidChange {
@@ -779,6 +809,7 @@ static int sts1_read_safe_area_percent(void) {
     [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
     [coordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> ctx) {
         (void)ctx;
+        [self relayoutForOrientation];
         atomic_store_explicit(&g_bounds_dirty, 1, memory_order_release);
     }];
 }
@@ -1285,7 +1316,13 @@ static void sts1_install_controller_observers(void) {
 }
 
 - (void)windowScene:(UIWindowScene *)windowScene didUpdateCoordinateSpace:(id<UICoordinateSpace>)previousCoordinateSpace interfaceOrientation:(UIInterfaceOrientation)previousInterfaceOrientation traitCollection:(UITraitCollection *)previousTraitCollection {
-    (void)windowScene; (void)previousCoordinateSpace; (void)previousInterfaceOrientation; (void)previousTraitCollection;
+    (void)previousCoordinateSpace; (void)previousInterfaceOrientation; (void)previousTraitCollection;
+    (void)windowScene;
+    // The overlay window shares this scene, so go through the game window, not windows.firstObject.
+    UIViewController *root = g_main_window.rootViewController;
+    if ([root isKindOfClass:[StS1GLViewController class]]) {
+        [(StS1GLViewController *)root relayoutForOrientation];
+    }
     atomic_store_explicit(&g_bounds_dirty, 1, memory_order_release);
 }
 
