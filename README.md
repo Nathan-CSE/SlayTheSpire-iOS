@@ -2,7 +2,7 @@
 
 Native iOS `arm64` port of **Slay the Spire (1)** with **ModTheSpire**, **AutoCompat** runtime compatibility fixer, **Steam Workshop (AppID `646570`)**, **Steam Cloud Save sync**, and **Android-style Tap-to-Lift touch controls** — running natively **without jailbreak and without JIT** via static OpenJDK Mobile Zero + Apple `CAEAGLLayer` (`OpenGLES 3.0`) + `OpenAL-Soft`.
 
-> **Repository Policy**: This repository contains ONLY open-source host, runtime, compatibility, Steam protocol, and UI code. Do NOT commit copyrighted Slay the Spire game assets (`desktop-1.0.jar`, images, audio, localization). Use [`scripts/package_local_ipa.ps1`](scripts/package_local_ipa.ps1) locally with your own PC copy of the game.
+> **Repository Policy**: This repository contains ONLY open-source host, runtime, compatibility, Steam protocol, and UI code. Do NOT commit copyrighted Slay the Spire game assets (`desktop-1.0.jar`, images, audio, localization). Package the IPA locally with your own copy of the game (see [Local IPA Packaging](#local-ipa-packaging)).
 
 ## Architecture Overview
 - **JVM Runtime (`jvm/build_openjdk_ios.sh`)**: OpenJDK Mobile (`c13417aa36f8f44755d0984b58aa735d0b41f233`) built with `--openjdk-target=aarch64-macos-ios --with-jvm-variants=zero` (`-Xint` pure C++ interpreter, zero `PROT_EXEC` / JIT pages required), statically linked via `libOpenJDK.a` alongside `PollingWatchService` in `RuntimePatch.jar`.
@@ -25,10 +25,19 @@ Native iOS `arm64` port of **Slay the Spire (1)** with **ModTheSpire**, **AutoCo
   - `sts1-boot-autocompact`: `StS1SystemClassLoader`, ASM `ModCompatRewriter` (pre-load bytecode normalization + cache), `ModCrashSentinel`, `StS1BootMain`
   - `sts1-runtime-compat`: Bundled runtime compat mod (Android-style Tap-to-Lift cards, 2-finger right-click, responsive aspect fullscreen fix, `FileHandle` path normalization, `SaveRescueAndMemoryPatches`, `JavaSoundClipShim`, `FreeTypeGlyphFallback`)
 
-## Local IPA Packaging (Windows)
-1. Download `StS1-iOS-Shell-unsigned.ipa` from GitHub Actions artifacts (`dist/`).
-2. Run PowerShell in this repository:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\scripts\package_local_ipa.ps1 -GameDir "E:\移植5\Slay.the.Spire.v02.12.2022\Game"
-   ```
-3. Install `dist\SlayTheSpire-iOS-v1-unsigned.ipa` with SideStore, AltStore, 爱思助手, ESign, TrollStore, or Sideloadly.
+## Local IPA Packaging
+
+The packager (`scripts/package_local_ipa.py`) reads `desktop-1.0.jar` from your own copy of the game, removes its desktop-only native code, and merges it into the shell IPA built by GitHub Actions. Nothing from the game is uploaded or committed.
+
+| | macOS / Linux | Windows |
+|---|---|---|
+| Needs | Python 3 (Pillow optional on macOS) | Python 3 + `pip install pillow` (for the app icon) |
+| Run | `scripts/package_local_ipa.sh` | `powershell -ExecutionPolicy Bypass -File .\scripts\package_local_ipa.ps1` |
+| Get the shell IPA from CI too (needs `gh`) | add `--from-ci <branch>` | add `-FromCi <branch>` |
+| Game not found automatically | add `--game-dir <folder or SlayTheSpire.app>` | add `-GameDir <folder>` |
+
+The game is found automatically in every Steam library (`steamapps/common/SlayTheSpire`). Without `--from-ci`, download the `StS1-iOS-Shell-unsigned` artifact from GitHub Actions and put its `.ipa` in `dist/`.
+
+GitHub Actions builds `main` and pull requests automatically. For any other branch: `gh workflow run "Build SlayTheSpire-iOS Shell IPA" --ref <branch>`.
+
+Install `dist/SlayTheSpire-iOS-v1-unsigned.ipa` with Sideloadly (macOS and Windows), AltStore, ESign or TrollStore. To update, install over the existing app with the same Apple ID: deleting the app first also deletes your saves.

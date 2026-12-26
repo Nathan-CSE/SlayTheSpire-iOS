@@ -171,7 +171,7 @@ cp "$JAVA_BUILD/gdx-ios-sdl2.jar" "$APP_DIR/gdx-ios-sdl2.jar"
 cp "$JAVA_BUILD/modthespire.jar" "$APP_DIR/modthespire.jar"
 cp "$JAVA_BUILD/sts1-runtime-compat.jar" "$APP_DIR/sts1-runtime-compat.jar"
 
-# Generate clean valid PNG placeholder icons (overwritten by package_local_ipa.ps1 from user's game files)
+# Generate clean valid PNG placeholder icons (overwritten by package_local_ipa.py from user's game files)
 python3 - "$APP_DIR" <<'PY'
 import pathlib, struct, zlib, sys
 app_dir = pathlib.Path(sys.argv[1])
