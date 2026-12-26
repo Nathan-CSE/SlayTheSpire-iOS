@@ -322,6 +322,7 @@ extern void Java_io_sts1ios_gdx_GdxSdlNatives_nativeMakeGlCurrent(void);
 extern void Java_io_sts1ios_gdx_GdxSdlNatives_nativePollEvent(void);
 extern void Java_io_sts1ios_gdx_GdxSdlNatives_nativeSetClipboard(void);
 extern void Java_io_sts1ios_gdx_GdxSdlNatives_nativeSetLoadingProgress(void);
+extern void Java_io_sts1ios_gdx_GdxSdlNatives_nativeSetTextFocus(void);
 extern void Java_io_sts1ios_gdx_GdxSdlNatives_nativeShowFatalError(void);
 extern void Java_io_sts1ios_gdx_GdxSdlNatives_nativeShowKeyboard(void);
 extern void Java_io_sts1ios_gdx_GdxSdlNatives_nativeSwapBuffers(void);
@@ -339,6 +340,7 @@ static const JNINativeMethod g_methods_0[] = {
     { "nativeGetDefaultFramebuffer", "()I", (void *)&Java_io_sts1ios_gdx_GdxSdlNatives_nativeGetDefaultFramebuffer },
     { "nativePollEvent", "([I[F)Z", (void *)&Java_io_sts1ios_gdx_GdxSdlNatives_nativePollEvent },
     { "nativeShowKeyboard", "(Ljava/lang/String;)V", (void *)&Java_io_sts1ios_gdx_GdxSdlNatives_nativeShowKeyboard },
+    { "nativeSetTextFocus", "(F)V", (void *)&Java_io_sts1ios_gdx_GdxSdlNatives_nativeSetTextFocus },
     { "nativeHideKeyboard", "()V", (void *)&Java_io_sts1ios_gdx_GdxSdlNatives_nativeHideKeyboard },
     { "nativeGetClipboard", "()Ljava/lang/String;", (void *)&Java_io_sts1ios_gdx_GdxSdlNatives_nativeGetClipboard },
     { "nativeSetClipboard", "(Ljava/lang/String;)V", (void *)&Java_io_sts1ios_gdx_GdxSdlNatives_nativeSetClipboard },
@@ -719,7 +721,7 @@ void sts1_register_all_gdx_natives(JNIEnv *env) {
 
     typedef struct { const char *dotName; const JNINativeMethod *methods; jint count; } RegEntry;
     const RegEntry entries[] = {
-        { "io.sts1ios.gdx.GdxSdlNatives", g_methods_0, 18 },
+        { "io.sts1ios.gdx.GdxSdlNatives", g_methods_0, 19 },
         { "io.sts1ios.gdx.GdxSdlGL20Native", g_methods_1, 153 },
         { "io.sts1ios.gdx.GdxSdlAudio", g_methods_2, 19 },
         { "com.badlogic.gdx.graphics.g2d.Gdx2DPixmap", g_methods_3, 16 },

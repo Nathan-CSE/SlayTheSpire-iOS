@@ -622,6 +622,25 @@ private struct StS1OverlayRootView: View {
 
 // MARK: - Quick Settings Panel
 
+/// Icon and text for a button. Use instead of Label for buttons in a Form or List: there, Label tints its icon with
+/// the accent colour, which makes it invisible on a filled (.borderedProminent) button, and pads it into a column.
+struct StS1ButtonLabel: View {
+    let title: String
+    let systemImage: String
+
+    init(_ title: String, systemImage: String) {
+        self.title = title
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: systemImage)
+            Text(title)
+        }
+    }
+}
+
 /// Icon above text, so all three fit on one line at equal widths. Not a Label: inside a Form, Label puts the icon
 /// in its own wide column and tints it, which hid the Mods icon against its blue button.
 private struct StS1ShortcutButton: View {

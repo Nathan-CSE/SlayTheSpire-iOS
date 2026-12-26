@@ -68,6 +68,7 @@ public final class StS1TestSuite {
         testGdxFilePathNormalization();
         testTouchAndDisplayCompat();
         testTapToLift();
+        testTextEntry();
         testGameDefaults();
         testSaveRescueBackup();
         testCrashSentinelCycle();
@@ -467,6 +468,12 @@ public final class StS1TestSuite {
             System.clearProperty("sts1.touch.card_retap_action");
         }
         pass("Tap to lift: height, switching, putting down, dragging and tap actions");
+    }
+
+    private static void testTextEntry() throws Exception {
+        String failure = io.sts1ios.compat.TextEntryChecks.run();
+        check(failure == null, "Text boxes: " + failure);
+        pass("Text boxes open and close the iOS keyboard; backspace deletes one letter");
     }
 
     private static void testSaveRescueBackup() throws Exception {
