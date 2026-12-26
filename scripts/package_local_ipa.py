@@ -43,6 +43,9 @@ ICON_SIZES = {
     "AppIcon76x76@2x~ipad.png": 152,
     "AppIcon83.5x83.5@2x~ipad.png": 167,
 }
+# The game's own icon is only 32x32, so crop the Ironclad from the character-select art instead.
+ICON_ART = "images/ui/charSelect/ironcladPortrait.jpg"
+ICON_ART_CROP = (960, 0, 940)  # left, top, side in the 1920x1200 art
 
 # Desktop-only code in desktop-1.0.jar that conflicts with the iOS runtime.
 STRIP_PREFIXES = (
@@ -193,18 +196,21 @@ def download_shell_ipa(ref: str, dest: pathlib.Path) -> None:
 
 # --- Icons ------------------------------------------------------------------
 
-def extract_icon_png(jar: pathlib.Path) -> bytes | None:
+def extract_icon(jar: pathlib.Path) -> tuple[bytes, tuple[int, int, int] | None] | None:
+    """Return (image bytes, square crop or None for the whole image)."""
     with zipfile.ZipFile(jar) as z:
+        if ICON_ART in z.namelist():
+            return z.read(ICON_ART), ICON_ART_CROP
         for info in z.infolist():
             low = info.filename.lower()
             if low in ("images/ui/icon.png", "icon.png") or ("icon128" in low and low.endswith(".png")):
-                return z.read(info)
+                return z.read(info), None
     return None
 
 
-def resize_icons(src_png: bytes, work: pathlib.Path) -> dict[str, bytes]:
-    src = work / "source_icon.png"
-    src.write_bytes(src_png)
+def resize_icons(src_image: bytes, crop: tuple[int, int, int] | None, work: pathlib.Path) -> dict[str, bytes]:
+    src = work / "source_icon"
+    src.write_bytes(src_image)
     try:
         from PIL import Image
     except ImportError:
@@ -214,9 +220,19 @@ def resize_icons(src_png: bytes, work: pathlib.Path) -> dict[str, bytes]:
         dest = work / name
         if Image is not None:
             with Image.open(src) as im:
+                if crop:
+                    left, top, side = crop
+                    im = im.crop((left, top, left + side, top + side))
                 im.convert("RGBA").resize((size, size), Image.LANCZOS).save(dest, "PNG")
         elif platform.system() == "Darwin":
-            subprocess.run(["sips", "-z", str(size), str(size), str(src), "--out", str(dest)],
+            source = src
+            if crop:
+                left, top, side = crop
+                source = work / "source_icon_cropped.png"
+                subprocess.run(["sips", "-s", "format", "png", "-c", str(side), str(side),
+                                "--cropOffset", str(top), str(left), str(src), "--out", str(source)],
+                               check=True, capture_output=True)
+            subprocess.run(["sips", "-s", "format", "png", "-z", str(size), str(size), str(source), "--out", str(dest)],
                            check=True, capture_output=True)
         else:
             log("warning: Pillow is not installed (pip install pillow); keeping the shell's default icons.")
@@ -310,11 +326,11 @@ def main() -> None:
     args.output_ipa.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="sts-pack-") as tmp:
         work = pathlib.Path(tmp)
-        icon_png = extract_icon_png(jar)
-        icons = resize_icons(icon_png, work) if icon_png else {}
+        icon = extract_icon(jar)
+        icons = resize_icons(icon[0], icon[1], work) if icon else {}
         if icons:
-            log("app icons generated from the game's icon.")
-        elif not icon_png:
+            log("app icons generated from the game's art.")
+        elif not icon:
             log("warning: no icon found in the game jar; keeping the shell's default icons.")
         cleaned = work / "desktop-1.0-cleaned.jar"
         clean_jar(jar, cleaned)
