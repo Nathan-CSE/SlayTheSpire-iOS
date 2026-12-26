@@ -103,6 +103,11 @@ JNIEXPORT void JNICALL Java_io_sts1ios_gdx_GdxSdlNatives_nativeShowKeyboard(JNIE
     if (initText && s) (*e)->ReleaseStringUTFChars(e, initText, s);
 }
 
+JNIEXPORT void JNICALL Java_io_sts1ios_gdx_GdxSdlNatives_nativeSetTextFocus(JNIEnv *e, jclass c, jfloat bottom) {
+    (void)e; (void)c;
+    sts1_set_text_focus(bottom);
+}
+
 JNIEXPORT void JNICALL Java_io_sts1ios_gdx_GdxSdlNatives_nativeHideKeyboard(JNIEnv *e, jclass c) {
     (void)e; (void)c;
     sts1_hide_native_keyboard();

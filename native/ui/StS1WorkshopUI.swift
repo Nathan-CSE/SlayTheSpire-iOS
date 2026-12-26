@@ -331,17 +331,18 @@ private struct StS1ModManagerTabView: View {
                     Button {
                         showFileImporter = true
                     } label: {
-                        Label(L("Import local mod"), systemImage: "folder.badge.plus")
+                        StS1ButtonLabel(L("Import local mod"), systemImage: "folder.badge.plus")
                     }
                     .buttonStyle(.bordered)
                     Button {
                         manager.clearCompatCache()
                     } label: {
-                        Label(L("Clear compat cache"), systemImage: "wand.and.stars")
+                        StS1ButtonLabel(L("Clear compat cache"), systemImage: "wand.and.stars")
                     }
+                    .buttonStyle(.bordered)
                     Spacer()
                     Button(action: openWorkshop) {
-                        Label(L("Workshop"), systemImage: "square.stack.3d.up")
+                        StS1ButtonLabel(L("Workshop"), systemImage: "square.stack.3d.up")
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -1467,7 +1468,7 @@ private struct StS1WorkshopDependencyRow: View {
             Button {
                 Task { await workshop.subscribe(item) }
             } label: {
-                Label(L("Install dependency"), systemImage: "plus.circle.fill")
+                StS1ButtonLabel(L("Install dependency"), systemImage: "plus.circle.fill")
                     .font(.caption.weight(.semibold))
             }
             .buttonStyle(.borderedProminent)
@@ -1543,7 +1544,7 @@ private struct StS1RequiredItemsSheet: View {
                         dismiss()
                         onSubscribeWithDeps()
                     } label: {
-                        Label(
+                        StS1ButtonLabel(
                             missingDepItems.isEmpty
                                 ? L("Subscribe and download “%@”", mainItem.title)
                                 : L("Subscribe and install all (including %@ dependencies)", missingDepItems.count),
@@ -1724,7 +1725,7 @@ private struct StS1WorkshopDetailsView: View {
                                 Task { await workshop.subscribe(current) }
                             }
                         } label: {
-                            Label(
+                            StS1ButtonLabel(
                                 (!current.isCollection && !missingDeps.isEmpty)
                                     ? L("Subscribe and download (including %@ dependencies)", missingDeps.count)
                                     : L("Subscribe and download"),
@@ -2350,7 +2351,7 @@ private struct StS1CloudSyncTabView: View {
                 Button {
                     cloud.syncSmart(scope: scope)
                 } label: {
-                    Label(L("Smart two-way sync"), systemImage: "arrow.triangle.2.circlepath")
+                    StS1ButtonLabel(L("Smart two-way sync"), systemImage: "arrow.triangle.2.circlepath")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(cloud.isBusy)
@@ -2358,7 +2359,7 @@ private struct StS1CloudSyncTabView: View {
                 Button {
                     confirmPull = true
                 } label: {
-                    Label(L("Pull from cloud"), systemImage: "icloud.and.arrow.down")
+                    StS1ButtonLabel(L("Pull from cloud"), systemImage: "icloud.and.arrow.down")
                 }
                 .buttonStyle(.bordered)
                 .disabled(cloud.isBusy)
@@ -2366,7 +2367,7 @@ private struct StS1CloudSyncTabView: View {
                 Button {
                     confirmPush = true
                 } label: {
-                    Label(L("Upload to cloud"), systemImage: "icloud.and.arrow.up")
+                    StS1ButtonLabel(L("Upload to cloud"), systemImage: "icloud.and.arrow.up")
                 }
                 .buttonStyle(.bordered)
                 .disabled(cloud.isBusy)

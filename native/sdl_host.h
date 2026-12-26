@@ -33,6 +33,7 @@ void sts1_sdl_push_event(const StS1InputEvent *evt);
 // Keyboard & Clipboard
 void sts1_show_native_keyboard(const char *initial_text);
 void sts1_hide_native_keyboard(void);
+void sts1_set_text_focus(float bottom);
 const char *sts1_get_clipboard_text(void);
 void sts1_set_clipboard_text(const char *text);
 

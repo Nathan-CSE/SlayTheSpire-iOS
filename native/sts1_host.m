@@ -583,14 +583,58 @@ static BOOL sts1_should_lock_landscape_for_window(UIWindow * _Nullable window) {
 @interface StS1TextFieldHelper : NSObject <UITextFieldDelegate>
 @property (nonatomic, strong) UITextField *field;
 @property (nonatomic, copy) NSString *lastText;
+// Bottom edge of the game's text box and its buttons, 0..1 from the top of the game view. 0 = not known.
+@property (nonatomic, assign) CGFloat focusBottom;
+@property (nonatomic, assign) CGFloat keyboardTop; // in the container view; 0 = no keyboard
 @end
 
 @implementation StS1TextFieldHelper
 + (instancetype)shared {
     static StS1TextFieldHelper *s;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ s = [StS1TextFieldHelper new]; });
+    dispatch_once(&once, ^{
+        s = [StS1TextFieldHelper new];
+        [[NSNotificationCenter defaultCenter] addObserver:s selector:@selector(keyboardWillChange:)
+                                                     name:UIKeyboardWillChangeFrameNotification object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:s selector:@selector(keyboardWillHide:)
+                                                     name:UIKeyboardWillHideNotification object:nil];
+    });
     return s;
+}
+- (void)keyboardWillChange:(NSNotification *)note {
+    UIView *container = g_gl_view.superview;
+    if (!container.window) return;
+    CGRect kb = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    kb = [container.window convertRect:kb fromCoordinateSpace:container.window.screen.coordinateSpace];
+    CGFloat height = container.bounds.size.height;
+    self.keyboardTop = (kb.size.height > 1 && kb.origin.y < height - 1) ? kb.origin.y : 0;
+    [self moveGameClearOfKeyboard];
+}
+- (void)keyboardWillHide:(NSNotification *)note {
+    (void)note;
+    self.keyboardTop = 0;
+    [self moveGameClearOfKeyboard];
+}
+/// Slides the whole game up so the text box stays visible above the keyboard. Moves the container's bounds origin
+/// and not the game view's frame, so the game's size and touch coordinates don't change.
+- (void)moveGameClearOfKeyboard {
+    UIView *container = g_gl_view.superview;
+    if (!container) return;
+    CGFloat shift = 0;
+    if (self.focusBottom > 0 && self.keyboardTop > 0 && self.field.isFirstResponder) {
+        CGFloat bottom = CGRectGetMinY(g_gl_view.frame) + self.focusBottom * g_gl_view.bounds.size.height;
+        shift = MIN(MAX(bottom - self.keyboardTop, 0), container.bounds.size.height - self.keyboardTop);
+    }
+    CGRect b = container.bounds;
+    if (fabs(b.origin.y - shift) < 0.5) return;
+    b.origin.y = round(shift);
+    [UIView animateWithDuration:0.25 animations:^{ container.bounds = b; }];
+}
+- (void)updateFocusBottom:(CGFloat)bottom {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self.focusBottom = bottom;
+        [self moveGameClearOfKeyboard];
+    });
 }
 - (void)showWithText:(NSString *)text {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -606,7 +650,11 @@ static BOOL sts1_should_lock_landscape_for_window(UIWindow * _Nullable window) {
         }
         self.lastText = text ?: @"";
         self.field.text = self.lastText;
+        // The toolbar and settings live in another window. If that one was touched last, it is the key window and
+        // typing would go nowhere until the game is tapped.
+        [g_gl_view.window makeKeyWindow];
         [self.field becomeFirstResponder];
+        [self moveGameClearOfKeyboard];
     });
 }
 - (void)hide {
@@ -647,6 +695,10 @@ static BOOL sts1_should_lock_landscape_for_window(UIWindow * _Nullable window) {
 void sts1_show_native_keyboard(const char *initial_text) {
     NSString *s = initial_text ? [NSString stringWithUTF8String:initial_text] : @"";
     [[StS1TextFieldHelper shared] showWithText:s];
+}
+
+void sts1_set_text_focus(float bottom) {
+    [[StS1TextFieldHelper shared] updateFocusBottom:bottom];
 }
 
 void sts1_hide_native_keyboard(void) {
@@ -750,7 +802,9 @@ static void sts1_read_inset_percents(void) {
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    CGRect frame = UIEdgeInsetsInsetRect(self.view.bounds, [self gameInsets]);
+    // Origin 0,0: the bounds origin is moved while the keyboard is up (see moveGameClearOfKeyboard).
+    CGSize size = self.view.bounds.size;
+    CGRect frame = UIEdgeInsetsInsetRect(CGRectMake(0, 0, size.width, size.height), [self gameInsets]);
     if (!CGRectEqualToRect(g_gl_view.frame, frame)) {
         g_gl_view.frame = frame;
         sts1_host_logf("safe_area island=%d%% corner=%d%% orient=%ld container=%.0fx%.0f game=%.0f,%.0f %.0fx%.0f",

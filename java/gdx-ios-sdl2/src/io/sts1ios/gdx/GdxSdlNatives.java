@@ -141,6 +141,19 @@ public final class GdxSdlNatives {
         }
     }
 
+    /** Shows the keyboard for a text box in the game; bottom (0..1 from the top) is what must stay above it. */
+    public static void openTextEntry(String text, float bottom) {
+        if (!areNativesAvailable()) return;
+        nativeSetTextFocus(bottom);
+        nativeShowKeyboard(text == null ? "" : text);
+    }
+
+    public static void closeTextEntry() {
+        if (!areNativesAvailable()) return;
+        nativeSetTextFocus(0f);
+        nativeHideKeyboard();
+    }
+
     public static native int nativeInitGlContext();
     public static native int nativeMakeGlCurrent();
     public static native void nativeSwapBuffers();
@@ -153,6 +166,7 @@ public final class GdxSdlNatives {
     public static native boolean nativePollEvent(int[] outInts, float[] outFloats);
     public static native void nativeShowKeyboard(String initialText);
     public static native void nativeHideKeyboard();
+    public static native void nativeSetTextFocus(float bottom);
     public static native String nativeGetClipboard();
     public static native void nativeSetClipboard(String text);
     public static native void nativeSetLoadingProgress(int pct, String msg);
