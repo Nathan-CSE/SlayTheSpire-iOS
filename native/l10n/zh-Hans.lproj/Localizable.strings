@@ -458,7 +458,7 @@
 "Touch and card play" = "触控与出牌交互";
 "Trending this week" = "本周热门";
 "Tutorials and tips" = "新手教程与提示";
-"Two-finger tap to inspect (right-click)" = "双指轻点右键查看详情";
+"Two-finger tap to right-click" = "双指轻点作为右键";
 "Unpacking failed" = "解压失败";
 "Unpacking the archive failed" = "压缩包解压失败";
 "Unsubscribe and delete" = "取消订阅并删除";
@@ -492,7 +492,11 @@
 "Waiting for the Steam app to confirm…" = "等待 Steam App 确认…";
 "Warm" = "微温";
 "With “Tap to lift cards” on, tap a card to lift and preview it, then drag it up to play. No long press needed." = "开启「点按抬牌」后，轻点手牌即可抬高预览，直接向上拖拽可打出，无需长按划出卡框。";
-"In card rewards and the shop, tap a card twice to inspect it. While inspecting, tap the card to switch its upgrade preview on or off, and tap outside it to close." = "在卡牌奖励和商店中，点按同一张牌两次即可查看详情。查看时，点按卡牌可切换升级预览，点按卡牌以外的区域可关闭。";
+"Inspecting works in card rewards and the shop. While inspecting, tap the card to switch its upgrade preview on or off, and tap outside it to close." = "可在卡牌奖励和商店中查看详情。查看时，点按卡牌可切换升级预览，点按卡牌以外的区域可关闭。";
+"A right-click cancels aiming a card or potion, and some mods use it." = "右键可取消卡牌或药水的瞄准，部分模组也会用到。";
+"Inspect a card or relic" = "查看卡牌或遗物详情";
+"Double tap" = "双击";
+"Touch and hold" = "长按";
 "Workshop" = "创意工坊";
 "Workshop comments" = "创意工坊评论";
 "Workshop comments (%@)" = "创意工坊评论（%@ 条）";
