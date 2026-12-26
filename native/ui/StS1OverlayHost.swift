@@ -713,7 +713,7 @@ private struct StS1QuickSettingsView: View {
                         get: { hud.config.twoFingerInspect },
                         set: { hud.config.twoFingerInspect = $0; hud.saveConfig() }
                     ))
-                    Toggle(L("Hide enemy panel while targeting"), isOn: Binding(
+                    Toggle(L("Hide enemy info pop-ups while aiming a card"), isOn: Binding(
                         get: { hud.config.hideEnemyPanelWhileTargeting },
                         set: { hud.config.hideEnemyPanelWhileTargeting = $0; hud.saveConfig() }
                     ))
