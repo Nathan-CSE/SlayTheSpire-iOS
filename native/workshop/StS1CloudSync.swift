@@ -1164,6 +1164,8 @@ final class StS1CloudSyncModel: ObservableObject {
     private var deletedCloudFiles: [String: CloudRemoteFile] = [:]
     private var cachedEncryptionKey: Data?
     private var cloudPathPrefixHint: String = "%GameInstall%"
+    /// Newest game build that has saved to this cloud. Steam's own client sends its build with every upload.
+    private var cloudAppBuildID: UInt64 = 0
     private var activeTask: Task<Void, Never>?
 
     private var steam: StS1SteamAccount { StS1SteamAccount.shared }
@@ -1207,6 +1209,7 @@ final class StS1CloudSyncModel: ObservableObject {
         deletedCloudFiles = [:]
         cachedEncryptionKey = nil
         cloudPathPrefixHint = "%GameInstall%"
+        cloudAppBuildID = 0
         loading = false
         syncing = false
         progressFraction = 0
@@ -1359,6 +1362,7 @@ final class StS1CloudSyncModel: ObservableObject {
         }
 
         cloudPathPrefixHint = detectedPrefix
+        cloudAppBuildID = changelist.appBuildIDHWM
         deletedCloudFiles = deletedCloud
 
         let account = steam.workshopAccountID
@@ -1785,7 +1789,7 @@ final class StS1CloudSyncModel: ObservableObject {
             filesToUpload: prepared.map { $0.entry.cloudFilename },
             filesToDelete: [],
             clientID: stableClientID(),
-            appBuildID: 0
+            appBuildID: cloudAppBuildID
         )
         let (batchRes, batchBody) = try await steam.workshopCall(.cloudBeginAppUploadBatch, timeout: 25) { _ in
             beginBatchReq.serialize()
@@ -1831,7 +1835,15 @@ final class StS1CloudSyncModel: ObservableObject {
                     uploadPayload = item.rawData
                 }
 
-                // Upload each storage block returned by Steam (0 blocks means server already deduplicated identical SHA-1).
+                // No blocks: Steam already holds a file with this content, often the game's own spare copy.
+                // Nothing is waiting to be committed then, and Steam answers a commit with an error.
+                if beginFileResp.blockRequests.isEmpty {
+                    SteamLog.event("[sts1-cloud] \(item.entry.relativePath) already stored; nothing to send")
+                    uploadedCount += 1
+                    continue
+                }
+
+                // Upload each storage block returned by Steam.
                 do {
                     for block in beginFileResp.blockRequests {
                         try Task.checkCancellation()
@@ -1873,12 +1885,21 @@ final class StS1CloudSyncModel: ObservableObject {
             // Step 4: CompleteAppUploadBatchBlocking (EResult.OK = 1)
             progressLabel = L("Finishing the Steam Cloud batch…")
             try await completeUploadBatch(batchID: batchID, eresult: 1)
-            return uploadedCount
         } catch {
             // Always close the batch on error/cancel so Steam never leaves the account locked.
             try? await completeUploadBatch(batchID: batchID, eresult: 2)
-            throw error
+            guard uploadedCount > 0, !(error is CancellationError) else { throw error }
+            throw StS1Workshop.Failure(((error as? LocalizedError)?.errorDescription ?? SteamSignIn.message(error)) + "\n\n"
+                + L("Some saves were already uploaded. Upload again before you play on another device."))
         }
+
+        // Compare with Steam's own list before calling it done.
+        try await refreshForOperation(strict: true)
+        let stored = Dictionary(entries.map { ($0.relativePath.lowercased(), $0.cloud?.sha1) }, uniquingKeysWith: { $1 })
+        if let missing = prepared.first(where: { stored[$0.entry.relativePath.lowercased()] != $0.sha1 }) {
+            throw StS1Workshop.Failure(L("Steam didn't keep the new version of %@. Upload again before you play on another device.", missing.entry.relativePath))
+        }
+        return uploadedCount
     }
 
     private func uploadBlock(_ block: ClientCloudFileUploadBlockDetails, payload: Data, relativePath: String) async throws {
@@ -1959,6 +1980,7 @@ final class StS1CloudSyncModel: ObservableObject {
 
     private func report(_ error: Error, context: String) {
         self.error = (error as? LocalizedError)?.errorDescription ?? SteamSignIn.message(error)
-        SteamLog.event("[sts1-cloud] \(context) failed: \(SteamSignIn.reason(error))")
+        let reason = (error as? StS1Workshop.Failure)?.errorDescription ?? SteamSignIn.reason(error)
+        SteamLog.event("[sts1-cloud] \(context) failed: \(reason)")
     }
 }

@@ -528,3 +528,5 @@
 "🔄 Rate-limited, resuming on %lu connections…" = "🔄 节点限流，已自动降速至 %lu 线程续传…";
 "🔄 Server busy (HTTP %ld), retrying…" = "🔄 节点繁忙 (HTTP %ld)，自动重试中…";
 "🔄 Server unstable, resuming chunks (attempt %lu)" = "🔄 节点波动，分片自动断点续传 (第 %lu 次)";
+"Some saves were already uploaded. Upload again before you play on another device." = "部分存档已经上传。请先重新上传，再到其他设备上游玩。";
+"Steam didn't keep the new version of %@. Upload again before you play on another device." = "Steam 没有保存 %@ 的新版本。请先重新上传，再到其他设备上游玩。";
