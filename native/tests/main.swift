@@ -36,9 +36,8 @@ func plan(_ files: [(String, CloudFileDiffStatus)]) -> SaveSyncRules.SmartPlan {
     SaveSyncRules.smartPlan(files.map { (path: $0.0, status: $0.1) })
 }
 let history = "runs/IRONCLAD/1.run"
-check(plan([(player, .conflict), (run, .localOnly), (history, .cloudOnly)]) == .init(needsChoice: true), "a conflict stops everything")
+check(plan([(player, .conflict), (run, .localOnly)]) == .init(needsChoice: true), "a conflict stops everything")
 check(plan([(player, .cloudNewer), (run, .localNewer)]) == .init(needsChoice: true), "progress is never mixed from both sides")
-check(plan([(player, .localNewer), (history, .cloudOnly)]) == .init(download: [history], upload: [player]), "run history can go either way")
 check(plan([(run, .endedHere), (run, .endedElsewhere)]) == .init(), "finished runs are left alone")
 for name in ["STSGameplaySettings", "STSSound", "STSInputSettings", "STSInputSettings_Controller"] {
     check(SaveSyncRules.isSettings("preferences/" + name), "\(name) is a setting and stays on the device")
@@ -48,6 +47,13 @@ for name in ["STSPlayer", "STSDataTheSilent", "STSSaveSlots", "STSSeenCards", "S
 }
 check(SaveSyncRules.isSettings("preferences/1_STSInputSettings_Controller"), "settings are recognised in other save slots")
 check(!SaveSyncRules.isSettings("preferences/1_STSPlayer"), "progress in other save slots isn't settings")
+
+for path in [player, run, "betaPreferences/STSPlayer"] {
+    check(SaveSyncRules.isProgress(path), "\(path) is in Steam's cloud rules")
+}
+for path in [history, "betaSaves/IRONCLAD.autosave"] {
+    check(!SaveSyncRules.isProgress(path), "\(path) isn't, so it's never uploaded")
+}
 
 print("Backup rotation")
 let names = (1...9).map { "2026122\($0)_100000" } + ["20261201_100000_cloud"]

@@ -27,10 +27,6 @@ enum SaveSyncRules {
         return (low.hasPrefix("saves/") || low.hasPrefix("betasaves/")) && low.hasSuffix(".autosave")
     }
 
-    static func isRunHistory(_ path: String) -> Bool {
-        path.lowercased().hasPrefix("runs/")
-    }
-
     /// Settings stay on each device and are never synced. Other save slots prefix the name with their number ("1_STSSound").
     static func isSettings(_ path: String) -> Bool {
         var name = path.lowercased().split(separator: "/").last.map(String.init) ?? ""
@@ -42,8 +38,11 @@ enum SaveSyncRules {
     }
 
     /// Files that only make sense together: unlocks, stats and runs in progress.
+    /// These are the only folders in the game's Steam Cloud rules. Steam refuses to store anything
+    /// else (error 42, NoMatch), so run history (runs/) stays on each device.
     static func isProgress(_ path: String) -> Bool {
-        !isRunHistory(path)
+        let low = path.lowercased()
+        return ["preferences/", "betapreferences/", "saves/"].contains(where: low.hasPrefix)
     }
 
     /// `base` is the content both sides had at the last sync, or nil if this file never synced.
@@ -236,7 +235,7 @@ struct SaveSyncStore {
 
             var removals = plan.deletes
             for (key, file) in locals where staged[key] == nil {
-                let replaced = SaveSyncRules.isRunHistory(key) ? plan.replacesRunHistory : plan.replacesProgress
+                let replaced = SaveSyncRules.isProgress(key) ? plan.replacesProgress : plan.replacesRunHistory
                 if replaced { removals.append(file.path) }
             }
 

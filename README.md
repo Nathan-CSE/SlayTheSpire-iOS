@@ -59,6 +59,7 @@ You can move your saves between your computer and your device. Signing in, downl
 - **If an upload fails, upload again before you play on another device.** Some of the saves may already be in the cloud.
 - **Backups are automatic.** Before saves are replaced, the app keeps a copy on your device: up to 8 of its own saves and 8 from Steam Cloud.
 - **Game settings never sync**, so graphics, sound and controls stay as they are on each device.
+- **Run history never syncs.** Steam Cloud doesn't store it for this game, so each device lists only the runs finished on it.
 
 ## Install
 
@@ -123,7 +124,7 @@ Most of this is the original project's design.
   - App language: English or Simplified Chinese, or follow the system (`native/l10n/`; add a language with a new `<code>.lproj/Localizable.strings`, checked by `scripts/check_l10n.py`)
   - **Mods**: Mod list (`ModTheSpire.json`), cover art, Workshop ID filtering, AutoCompat diagnostic reports, Crash Sentinel quarantine inspection & release, archive import (`Inbox` + Files picker)
   - **Steam Workshop (AppID `646570`)**: Ownership verification, Popular/Subscribed/Recent/Search, direct URL/ID install, recursive dependency resolution (`ModTheSpire`, `BaseMod`, `StSLib`, etc.), live paginated comments with author badges, high-downvote/banned safety banners, atomic deploy
-  - **Steam Cloud saves (AppID `646570`)**: Two-way sync (three-way comparison with the last synced state) / pull / push for `preferences/` (except game settings), `saves/`, and `runs/`, with SHA-1 diffing, post-upload checks, and local and cloud backup snapshots
+  - **Steam Cloud saves (AppID `646570`)**: Two-way sync (three-way comparison with the last synced state) / pull / push for `preferences/` (except game settings) and `saves/`, with SHA-1 diffing, post-upload checks, and local and cloud backup snapshots
 - **Java Compatibility & Modding Stack (`java/`)**:
   - `gdx-ios-sdl2`: iOS LibGDX 1.9.5 + LWJGL2 + Steamworks4j + DiscordRPC + `javafx.util.Pair` shims
   - `modthespire`: Extended ModTheSpire 3.30.3 (`--skip-launcher`, tolerant `@SpirePatch` fallback, fast annotation & patched-JAR cache)
