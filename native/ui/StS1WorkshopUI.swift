@@ -2115,18 +2115,9 @@ private struct StS1CloudSyncTabView: View {
     @State private var confirmPull = false
     @State private var confirmPush = false
     @State private var backupToRestore: SaveBackupSnapshot?
-    @State private var showHistory = false
 
     private var scopedEntries: [CloudFileEntry] {
         cloud.entries.filter { $0.matches(scope: scope) }
-    }
-
-    private var coreFiles: [CloudFileEntry] {
-        scopedEntries.filter { !$0.isHistoryRun }
-    }
-
-    private var historyFiles: [CloudFileEntry] {
-        scopedEntries.filter { $0.isHistoryRun }
     }
 
     var body: some View {
@@ -2135,12 +2126,10 @@ private struct StS1CloudSyncTabView: View {
 
             if steam.workshopReady {
                 syncControlsSection
-                if !coreFiles.isEmpty || !historyFiles.isEmpty {
+                if !scopedEntries.isEmpty {
                     saveCategorySection(
                         title: L("Game saves and settings (preferences / saves)"),
-                        core: coreFiles,
-                        history: historyFiles,
-                        expandHistory: $showHistory
+                        files: scopedEntries
                     )
                 }
                 if !cloud.loading && scopedEntries.isEmpty {
@@ -2277,7 +2266,7 @@ private struct StS1CloudSyncTabView: View {
         } header: {
             Text(L("Steam Cloud connection"))
         } footer: {
-            Text(L("Shares Steam Cloud saves (AppID 646570) with Steam on PC and Steam Deck. Unmodded and modded (modded/) saves sync separately, and a PC only uploads modded/ when launched with mods. Game settings (graphics, sound, controls and gameplay options) and mods' private folder mod_data/ stay on each device and aren't synced."))
+            Text(L("Shares Steam Cloud saves (AppID 646570) with Steam on PC and Steam Deck. Unmodded and modded (modded/) saves sync separately, and a PC only uploads modded/ when launched with mods. Game settings (graphics, sound, controls and gameplay options), run history and mods' private folder mod_data/ stay on each device and aren't synced."))
         }
     }
 
@@ -2382,42 +2371,11 @@ private struct StS1CloudSyncTabView: View {
 
     private func saveCategorySection(
         title: String,
-        core: [CloudFileEntry],
-        history: [CloudFileEntry],
-        expandHistory: Binding<Bool>
+        files: [CloudFileEntry]
     ) -> some View {
-        Section(L("%@ (%@ items)", title, core.count + history.count)) {
-            ForEach(core) { entry in
+        Section(L("%@ (%@ items)", title, files.count)) {
+            ForEach(files) { entry in
                 cloudFileRow(entry)
-            }
-
-            if !history.isEmpty {
-                let localHist = history.filter { $0.local != nil }.count
-                let cloudHist = history.filter { $0.cloud != nil }.count
-                let pendingHist = history.filter { $0.status != .synced }.count
-
-                DisclosureGroup(isExpanded: expandHistory) {
-                    ForEach(history) { entry in
-                        cloudFileRow(entry)
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "clock.arrow.circlepath")
-                            .foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L("Run history (%@ runs)", history.count))
-                                .font(.subheadline.weight(.medium))
-                            Text(L("%@ local · %@ in cloud", localHist, cloudHist) + (pendingHist > 0 ? L(" · %@ to sync", pendingHist) : L(" · all synced")))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        statusBadge(
-                            pendingHist == 0 ? L("Synced") : L("To sync %@", pendingHist),
-                            color: pendingHist == 0 ? .green : .cyan
-                        )
-                    }
-                }
             }
         }
     }

@@ -1,13 +1,10 @@
 /* Simplified Chinese. Keys are the English text in the code (L(...), StS1L(@...), sts1_l10n(...),
    L10n.t(...)). Check with: python3 scripts/check_l10n.py */
 
-" · %@ to sync" = " · 待同步 %@ 场";
-" · all synced" = " · 全部已同步";
 "%@ (%@ items)" = "%@（%@ 项）";
 "%@ / %@ files" = "%@ / %@ 个文件";
 "%@ comments" = "%@ 条评论";
 "%@ failed: %@" = "%@失败：%@";
-"%@ local · %@ in cloud" = "本地 %@ 场 · 云端 %@ 场";
 "%@ save files · %@" = "%@ 个存档文件 · %@";
 "%@ subscribers" = "%@ 订阅";
 "%@\n\nSee the log for the full stack trace." = "%@\n\n请查看「运行日志」获取完整堆栈。";
@@ -330,10 +327,8 @@
 "Retry" = "重试";
 "Retry loading comments" = "重试加载评论";
 "RMB" = "右键";
-"Run history %@" = "历史战绩 %@";
-"Run history (%@ runs)" = "历史战绩记录（%@ 场）";
 "Run in progress (%@)" = "进行中对局（%@）";
-"Runs in progress (saves/runs)" = "进行中对局 (saves/runs)";
+"Runs in progress (saves)" = "进行中对局 (saves)";
 "Runtime missing" = "运行环境缺失";
 "Save comparison" = "存档比对";
 "Save path is outside the allowed folder: %@" = "存档路径超出安全目录范围：%@";
@@ -353,7 +348,7 @@
 "Server connection lost" = "节点连接中断";
 "Server keeps rate-limiting (HTTP %ld). Try again later" = "节点持续限流 (HTTP %ld)，请稍后重试";
 "Server returned unexpected status HTTP %ld" = "服务器返回异常状态码 HTTP %ld";
-"Shares Steam Cloud saves (AppID 646570) with Steam on PC and Steam Deck. Unmodded and modded (modded/) saves sync separately, and a PC only uploads modded/ when launched with mods. Game settings (graphics, sound, controls and gameplay options) and mods' private folder mod_data/ stay on each device and aren't synced." = "与 PC Steam / Steam Deck 官方云存档（AppID 646570）互通：原版存档与模组存档（modded/）独立同步；PC 端仅在使用模组启动时才会上传 modded/。游戏设置（画质、声音、操作和游戏选项）与第三方模组私有目录 mod_data/ 保持各设备独立，不参与云同步。";
+"Shares Steam Cloud saves (AppID 646570) with Steam on PC and Steam Deck. Unmodded and modded (modded/) saves sync separately, and a PC only uploads modded/ when launched with mods. Game settings (graphics, sound, controls and gameplay options), run history and mods' private folder mod_data/ stay on each device and aren't synced." = "与 PC Steam / Steam Deck 官方云存档（AppID 646570）互通：原版存档与模组存档（modded/）独立同步；PC 端仅在使用模组启动时才会上传 modded/。游戏设置（画质、声音、操作和游戏选项）、历史战绩与第三方模组私有目录 mod_data/ 保持各设备独立，不参与云同步。";
 "Show mod shortcut bar (F1 / Tab / Esc / keyboard)" = "显示模组快捷键栏（F1 / Tab / Esc / 键盘）";
 "Show a dot where you tap" = "在点按位置显示圆点";
 "Showing %@ / %@" = "已显示 %@ / %@";
@@ -460,7 +455,6 @@
 "This mod has a high share of negative votes (%@ down / %@ up). Read the comments below before subscribing, and watch out for reuploads or malicious mods." = "此模组差评比例较高（踩 %@ / 赞 %@），订阅前请务必查看下方评论区，谨防盗传或投毒模组。";
 "This Workshop item has no valid Slay the Spire mod files (.jar / ModTheSpire.json)." = "此工坊物品缺少有效的《杀戮尖塔》模组文件（.jar / ModTheSpire.json）。";
 "To download %@" = "待下载 %@";
-"To sync %@" = "待同步 %@";
 "To upload %@" = "待上传 %@";
 "Too hot (throttled)" = "过热(已降频保护)";
 "Too many operations. Wait a moment and try again." = "操作过于频繁，请稍候再试。";

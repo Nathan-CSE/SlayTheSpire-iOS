@@ -641,7 +641,7 @@ enum CloudSyncScope: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .all: return L("All saves")
         case .preferences: return L("Progress and unlocks (preferences)")
-        case .saves: return L("Runs in progress (saves/runs)")
+        case .saves: return L("Runs in progress (saves)")
         }
     }
 }
@@ -698,7 +698,6 @@ struct CloudFileEntry: Identifiable, Equatable, Sendable {
     var relativePath: String
     var cloudFilename: String
     var isModded: Bool
-    var isHistoryRun: Bool
     var profileSlot: Int?
     var displayTitle: String
     var local: LocalSaveFile?
@@ -709,7 +708,7 @@ struct CloudFileEntry: Identifiable, Equatable, Sendable {
         switch scope {
         case .all: return true
         case .preferences: return relativePath.lowercased().hasPrefix("preferences/") || relativePath.lowercased().hasPrefix("betapreferences/")
-        case .saves: return relativePath.lowercased().hasPrefix("saves/") || relativePath.lowercased().hasPrefix("betasaves/") || relativePath.lowercased().hasPrefix("runs/")
+        case .saves: return relativePath.lowercased().hasPrefix("saves/")
         }
     }
 }
@@ -873,32 +872,29 @@ private enum StS1SaveFileHelper {
         return canonicalizeLocalRelativePath(parts.joined(separator: "/"))
     }
 
-    nonisolated static func classify(_ relativePath: String) -> (isModded: Bool, isHistoryRun: Bool, profileSlot: Int?, title: String) {
+    nonisolated static func classify(_ relativePath: String) -> (isModded: Bool, profileSlot: Int?, title: String) {
         let parts = relativePath.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
         let dir = parts.first?.lowercased() ?? ""
         let file = parts.last ?? relativePath
         let lowFile = file.lowercased()
 
-        if dir == "runs" {
-            return (false, true, nil, L("Run history %@", file))
-        }
-        if dir == "saves" || dir == "betasaves" {
+        if dir == "saves" {
             let role = file.replacingOccurrences(of: ".autosave", with: "")
-            return (false, false, nil, L("Run in progress (%@)", role))
+            return (false, nil, L("Run in progress (%@)", role))
         }
         switch lowFile {
-        case "stsplayer": return (false, false, nil, L("Player profile (STSPlayer)"))
-        case "stsgameplayoptions": return (false, false, nil, L("Gameplay options (GameplayOptions)"))
-        case "stssaveslots": return (false, false, nil, L("Save slot list (SaveSlots)"))
-        case "stsachievements": return (false, false, nil, L("Steam achievements"))
-        case "ststips": return (false, false, nil, L("Tutorials and tips"))
-        case "stsdaily": return (false, false, nil, L("Daily challenge data"))
-        case "stsbeta": return (false, false, nil, L("Beta flag"))
+        case "stsplayer": return (false, nil, L("Player profile (STSPlayer)"))
+        case "stsgameplayoptions": return (false, nil, L("Gameplay options (GameplayOptions)"))
+        case "stssaveslots": return (false, nil, L("Save slot list (SaveSlots)"))
+        case "stsachievements": return (false, nil, L("Steam achievements"))
+        case "ststips": return (false, nil, L("Tutorials and tips"))
+        case "stsdaily": return (false, nil, L("Daily challenge data"))
+        case "stsbeta": return (false, nil, L("Beta flag"))
         default:
             if lowFile.hasPrefix("stsdata") {
-                return (false, false, nil, L("Character unlocks and stats (%@)", file))
+                return (false, nil, L("Character unlocks and stats (%@)", file))
             }
-            return (false, false, nil, L("Preferences %@", file))
+            return (false, nil, L("Preferences %@", file))
         }
     }
 
@@ -1368,7 +1364,8 @@ final class StS1CloudSyncModel: ObservableObject {
         let account = steam.workshopAccountID
         let oldBase = StS1SaveFileHelper.syncStore.loadBase(account: account)
         var base = oldBase
-        let allKeys = Set(localMap.keys).union(activeCloud.keys)
+        // Local files Steam won't store, such as run history, are backed up here but never synced.
+        let allKeys = Set(localMap.keys).union(activeCloud.keys).filter(SaveSyncRules.isProgress)
         var built: [CloudFileEntry] = []
         built.reserveCapacity(allKeys.count)
 
@@ -1393,7 +1390,6 @@ final class StS1CloudSyncModel: ObservableObject {
                 relativePath: relPath,
                 cloudFilename: cloudName,
                 isModded: info.isModded,
-                isHistoryRun: info.isHistoryRun,
                 profileSlot: info.profileSlot,
                 displayTitle: info.title,
                 local: local,
@@ -1409,7 +1405,6 @@ final class StS1CloudSyncModel: ObservableObject {
 
         entries = built.sorted { lhs, rhs in
             if lhs.isModded != rhs.isModded { return !lhs.isModded && rhs.isModded }
-            if lhs.isHistoryRun != rhs.isHistoryRun { return !lhs.isHistoryRun && rhs.isHistoryRun }
             let ls = lhs.profileSlot ?? 0
             let rs = rhs.profileSlot ?? 0
             if ls != rs { return ls < rs }
@@ -1621,10 +1616,9 @@ final class StS1CloudSyncModel: ObservableObject {
     }
 
     /// Keeps a copy of the cloud's progress before an upload replaces any of it.
-    /// Run history is only ever added to, so it isn't copied.
     private func backUpCloud(before items: [CloudFileEntry]) async throws {
         guard items.contains(where: { $0.cloud != nil }) else { return }
-        let inCloud = entries.filter { $0.cloud != nil && !$0.isHistoryRun }
+        let inCloud = entries.filter { $0.cloud != nil }
         guard !inCloud.isEmpty else { return }
         progressLabel = L("Backing up the cloud's saves first…")
 
@@ -1752,10 +1746,7 @@ final class StS1CloudSyncModel: ObservableObject {
             var timestamp: UInt64
         }
 
-        let orderedItems = items.sorted { lhs, rhs in
-            if lhs.isHistoryRun != rhs.isHistoryRun { return !lhs.isHistoryRun && rhs.isHistoryRun }
-            return lhs.relativePath < rhs.relativePath
-        }
+        let orderedItems = items.sorted { $0.relativePath < $1.relativePath }
 
         let prepared: [PreparedUpload] = try await Task.detached(priority: .userInitiated) {
             var out: [PreparedUpload] = []
